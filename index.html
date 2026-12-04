@@ -302,6 +302,11 @@ header.top .mini { margin-inline-start: auto; }
       <div class="projlist" id="orgList"></div>
       <p class="hint">أرصدة الخزائن لا تتأثر بالفترة. أما المبيعات والأرباح فتخص الفترة المختارة. اضغط «فتح» لتعمل على المشروع.</p>
     </section>
+    <section class="card" id="orgOffCard" aria-labelledby="og3" hidden>
+      <h2 id="og3">خارج الربح على مستوى المؤسسة</h2>
+      <div id="orgOff"></div>
+      <p class="hint" id="orgOffNote"></p>
+    </section>
     <section class="card" aria-labelledby="og2">
       <h2 id="og2">تحويل أموال بين الخزائن</h2>
       <form id="xfForm" autocomplete="off">
@@ -339,6 +344,7 @@ header.top .mini { margin-inline-start: auto; }
               <label><input type="radio" name="ttype" value="expense"><span>صادر</span></label>
             </div>
           </div>
+          <div class="field"><label for="tcls">نوع الحركة</label><select id="tcls"></select><p class="hint" id="tclsHint"></p></div>
           <div class="two">
             <div class="field"><label for="amount">المبلغ (ج.م)</label><input id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0"></div>
             <div class="field"><label for="date">التاريخ</label><input id="date" type="date"></div>
@@ -665,6 +671,11 @@ header.top .mini { margin-inline-start: auto; }
       <p class="sumline" id="pfLabel"></p>
       <div class="tbl-wrap"><table id="pfTbl"></table></div>
       <p class="hint" id="pfNote"></p>
+    </section>
+    <section class="card" id="pfOffCard" aria-labelledby="pf3" hidden>
+      <h2 id="pf3">خارج الربح (لا يؤثر على صافي الربح)</h2>
+      <div id="pfOff"></div>
+      <p class="hint" id="pfOffNote"></p>
     </section>
     <section class="card" aria-labelledby="pf2">
       <h2 id="pf2">المصروفات التشغيلية في الفترة</h2>
@@ -1120,11 +1131,25 @@ document.documentElement.lang = "ar";
     return { rows: rows, bal: bal, inn: inn, out: out };
   }
   /* act: where the entry goes. Left out = the current project's treasury; "shared" = the general treasury */
-  function treasuryEntry(type, amount, date, party, note, source, refId, act) {
+  function treasuryEntry(type, amount, date, party, note, source, refId, act, cls) {
     var rec = { type: type, amount: r2(amount), date: date, party: party, note: note || "", source: source || "manual", refId: refId || "" };
     var a = act !== undefined ? act : state.act;
     if (a && a !== MAINACT) rec.act = a;
+    if (cls) rec.cls = cls;
     return create(rec);
+  }
+  /* movement kinds kept out of the profit: personal withdrawal, equipment/assets, loan (received / repaid) */
+  function clsLabel(e) {
+    return e.cls === "loan" ? (e.type === "income" ? "قرض مستلم" : "سداد قرض") : e.cls === "personal" ? "سحب شخصي" : e.cls === "asset" ? "أصول" : "";
+  }
+  function clsOptions(type) {
+    return type === "income" ? [["", "عادية"], ["loan", "قرض (استلام قرض)"]] : [["", "عادية"], ["personal", "سحب شخصي"], ["asset", "شراء معدات أو أصول"], ["loan", "سداد قرض"]];
+  }
+  function clsHintText(type, cls) {
+    if (cls === "personal") return "لا يُحسب مصروفًا ولا يُنقص ربح الشهر. يظهر في صفحة الربح كمسحوب ويُخصم من «المتبقي من الأرباح».";
+    if (cls === "asset") return "لا يُحسب مصروفًا في شهر الشراء ولا يُنقص الربح. يظهر في صفحة الربح كشراء أصول.";
+    if (cls === "loan") return type === "income" ? "لا يُحسب ربحًا. يزيد الخزينة ويظهر في «القرض المتبقي»." : "سداد أصل القرض لا يُنقص الربح ويُنقص «القرض المتبقي». أما الفوائد والرسوم فسجّلها حركة عادية.";
+    return type === "expense" ? "الحركة العادية تدخل في حساب الربح كمصروف." : "";
   }
 
   /* ---------- cost model ---------- */
@@ -1399,7 +1424,7 @@ document.documentElement.lang = "ar";
         var e = r.e, inc = e.type === "income", pend = e.status === "pending";
         var src = e.source === "purchase" ? "مشتريات" : e.source === "sale" ? "مبيعات" : e.source === "collection" ? "تحصيل" : e.source === "transfer" ? "تحويل" : e.source === "xpay" ? "سداد خامة" : e.source === "xrev" ? "نقل مصروف" : "";
         var cell = h("div", null,
-          h("div", { class: "party" }, h("span", { text: e.party || "بدون بيان" }), src ? h("span", { class: "tag", text: src }) : null, e.xp && !src ? h("span", { class: "tag", text: "منقول" }) : null, e.sample ? h("span", { class: "tag", text: "مثال" }) : null),
+          h("div", { class: "party" }, h("span", { text: e.party || "بدون بيان" }), src ? h("span", { class: "tag", text: src }) : null, clsLabel(e) ? h("span", { class: "tag", text: clsLabel(e) }) : null, e.xp && !src ? h("span", { class: "tag", text: "منقول" }) : null, e.sample ? h("span", { class: "tag", text: "مثال" }) : null),
           [e.category, e.note].filter(Boolean).length ? h("div", { class: "meta", text: [e.category, e.note].filter(Boolean).join(" · ") }) : null);
         var acts = h("div", { class: "cell-acts" });
         if (pend) {
@@ -1409,7 +1434,7 @@ document.documentElement.lang = "ar";
         if (src && e.source !== "transfer" && e.source !== "xpay" && e.source !== "xrev") acts.appendChild(h("span", { class: "meta", text: "يُحذف من صفحة " + (e.source === "collection" ? "المبيعات" : src) }));
         else acts.appendChild(delBtn(e, "msg"));
         var xpBox = null;
-        if (multiAct() && !pend && e.type === "expense" && (e.source || "manual") === "manual" && e.category !== "خامات" && !e.xp && !e.sample && entryAct(e) !== "shared") {
+        if (multiAct() && !pend && e.type === "expense" && (e.source || "manual") === "manual" && e.category !== "خامات" && !e.cls && !e.xp && !e.sample && entryAct(e) !== "shared") {
           var moved = sumBy(EA().filter(function (x) { return x.source === "xrev" && x.refId === e.id; }), function (x) { return x.amount; }), left = r2((Number(e.amount) || 0) - moved);
           if (moved > 0) cell.appendChild(h("div", { class: "meta", text: "نُقل منه " + money(moved) + " إلى مشروع آخر" + (left > 0 ? " · المتبقي في هذا المشروع " + money(left) : "") }));
           if (left > 0) acts.appendChild(h("button", { type: "button", class: "mini", text: "نقل لمشروع آخر", onclick: function () { state.xpFor = state.xpFor === e.id ? null : e.id; renderTreasury(); } }));
@@ -1431,10 +1456,10 @@ document.documentElement.lang = "ar";
   }
   function csvCell(v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
   async function exportCsv() {
-    var rows = [["التاريخ", "البيان", "وارد", "صادر", "الرصيد", "ملاحظة"]];
+    var rows = [["التاريخ", "البيان", "وارد", "صادر", "الرصيد", "ملاحظة", "نوع الحركة"]];
     treasury().rows.forEach(function (r) {
       var e = r.e, inc = e.type === "income";
-      rows.push([e.date, e.party, inc ? e.amount : "", inc ? "" : e.amount, r.bal == null ? "" : r.bal, e.note]);
+      rows.push([e.date, e.party, inc ? e.amount : "", inc ? "" : e.amount, r.bal == null ? "" : r.bal, e.note, clsLabel(e)]);
     });
     var csv = "﻿" + rows.map(function (r) { return r.map(csvCell).join(","); }).join("\r\n");
     try { await downloads.save({ filename: "qawafil-treasury-" + todayISO() + ".csv", data: csv }); }
@@ -3399,6 +3424,39 @@ document.documentElement.lang = "ar";
     }
     return new Date(+state.period.slice(0, 4), +state.period.slice(5, 7) - 1, 1).toLocaleDateString("ar-EG-u-nu-latn", { month: "long", year: "numeric" });
   }
+  /* does a treasury entry belong to the selection: "all" | an activity id | "shared" */
+  function entryInSel(e, sel) {
+    if (sel === "all") return true;
+    if (sel === "shared") return e.act === "shared";
+    return e.act !== "shared" && actOf(e) === sel;
+  }
+  function hasOff(sel) { return EA().some(function (e) { return e.cls && (e.source || "manual") === "manual" && entryInSel(e, sel); }); }
+  /* the same figures from the very first day up to the end of the shown period (for "remaining profit" and "remaining loan") */
+  function cumData(sel) {
+    var sp = state.period, sf = state.pfFrom, st = state.pfTo, end = "";
+    if (sp === "custom") end = st || "";
+    else if (sp !== "all") end = sp + "-" + ("0" + new Date(+sp.slice(0, 4), +sp.slice(5, 7), 0).getDate()).slice(-2);
+    state.period = end ? "custom" : "all"; state.pfFrom = ""; state.pfTo = end;
+    try { return profitData(sel); } finally { state.period = sp; state.pfFrom = sf; state.pfTo = st; }
+  }
+  function offLines(sel, P) {
+    var C = cumData(sel), loanLeft = r2(C.off.loanIn - C.off.loanOut), rem = r2(C.net - C.off.personal - C.off.asset);
+    return [
+      ["المسحوب الشخصي في الفترة", money(P.off.personal), "sub"],
+      ["شراء معدات وأصول في الفترة", money(P.off.asset), "sub"],
+      ["قروض مستلمة في الفترة", money(P.off.loanIn), "sub"],
+      ["سداد قروض في الفترة", money(P.off.loanOut), "sub"],
+      ["القرض المتبقي (حتى نهاية الفترة)", signed(loanLeft) + " ج.م", "total"],
+      ["المتبقي من الأرباح (حتى نهاية الفترة)", signed(rem) + " ج.م", "total"]
+    ];
+  }
+  function fillOff(box, lines) {
+    box.textContent = "";
+    var c = h("div", { class: "cost" });
+    lines.forEach(function (l) { c.appendChild(costLine(l[0], l[1], l[2])); });
+    box.appendChild(c);
+  }
+  var OFF_NOTE = "هذه الحركات تُسجَّل من الخزينة باختيار «نوع الحركة». لا تدخل في صافي الربح، لكنها تُحسب في رصيد الخزينة. المتبقي من الأرباح = صافي الربح − المسحوب الشخصي − شراء الأصول، من أول يوم حتى نهاية الفترة المعروضة. أما الفوائد والرسوم فمصروفات عادية داخل الربح.";
   /* sel: "all" | an activity id | "shared" (general expenses only) */
   function profitData(sel) {
     sel = sel || "all";
@@ -3408,7 +3466,7 @@ document.documentElement.lang = "ar";
     var cogs = sumBy(sales, function (s) { return (Number(s.unitCost) || 0) * (Number(s.qty) || 0); });
     var noCost = sales.filter(function (s) { return !(Number(s.unitCost) > 0); }).length;
     var opex = EA().filter(function (e) {
-      var isExp = e.type === "expense" && (e.source || "manual") === "manual" && e.category !== "خامات", isRev = e.type === "income" && e.source === "xrev";
+      var isExp = e.type === "expense" && (e.source || "manual") === "manual" && e.category !== "خامات" && !e.cls, isRev = e.type === "income" && e.source === "xrev";
       if (!((isExp || isRev) && e.status !== "pending" && inPeriod(e.date))) return false;
       if (sel === "all") return true;
       if (sel === "shared") return e.act === "shared";
@@ -3418,7 +3476,15 @@ document.documentElement.lang = "ar";
     var wasteLoss = sumBy(KA("waste").filter(function (w) { return mine(w) && inPeriod(w.date); }), function (w) { return w.loss; });
     var gross = rev - cogs;
     var dueTotal = sumBy(sales, saleDue);
-    return { rev: rev, dueTotal: dueTotal, cogs: cogs, noCost: noCost, opex: opex, opexTotal: opexTotal, wasteLoss: wasteLoss, gross: gross, net: gross - opexTotal - wasteLoss, count: sales.length };
+    var off = { personal: 0, asset: 0, loanIn: 0, loanOut: 0 };
+    EA().forEach(function (e) {
+      if (!e.cls || (e.source || "manual") !== "manual" || e.status === "pending" || !inPeriod(e.date) || !entryInSel(e, sel)) return;
+      var a = Number(e.amount) || 0;
+      if (e.cls === "personal" && e.type === "expense") off.personal = r2(off.personal + a);
+      else if (e.cls === "asset" && e.type === "expense") off.asset = r2(off.asset + a);
+      else if (e.cls === "loan") { if (e.type === "income") off.loanIn = r2(off.loanIn + a); else off.loanOut = r2(off.loanOut + a); }
+    });
+    return { off: off, rev: rev, dueTotal: dueTotal, cogs: cogs, noCost: noCost, opex: opex, opexTotal: opexTotal, wasteLoss: wasteLoss, gross: gross, net: gross - opexTotal - wasteLoss, count: sales.length };
   }
   function signed(n) { return (n < 0 ? "−" : "") + fm(Math.abs(n)); }
   /* fills a period list + its custom date range (shared by the profit page and the organization page) */
@@ -3460,6 +3526,9 @@ document.documentElement.lang = "ar";
     if (P.dueTotal > 0) notes.push("منها " + money(P.dueTotal) + " مبيعات آجلة لم تُحصَّل بعد. الربح هنا يحسبها مبيعات، لكن الخزينة لا تحتسبها حتى يتم التحصيل.");
     if (P.noCost) notes.push("تنبيه: " + P.noCost + " عملية بيع بلا تكلفة لأن المنتج غير مسجّل في الإنتاج، فالربح فيها أعلى من الحقيقي.");
     $("pfNote").textContent = notes.join(" ");
+    var offOn = !rangeBad() && hasOff(state.act);
+    $("pfOffCard").hidden = !offOn;
+    if (offOn) { fillOff($("pfOff"), offLines(state.act, P)); $("pfOffNote").textContent = OFF_NOTE; }
     $("pfOpexEmpty").hidden = P.opex.length > 0;
     if (!P.opex.length) $("pfOpex").textContent = "";
     else tbl($("pfOpex"), [["التاريخ"], ["البيان"], ["المبلغ (ج.م)", "n"]], P.opex.map(function (e) { return [dateLabel(e.date), e.party || "بدون بيان", (e.source === "xrev" ? "−" : "") + fm(e.amount)]; }).concat([[h("b", { text: "الإجمالي" }), "", h("b", { text: fm(P.opexTotal) })]]));
@@ -3503,6 +3572,9 @@ document.documentElement.lang = "ar";
       ].concat(P.dueTotal > 0 ? [["آجل لم يُحصَّل", money(P.dueTotal), "sub"]] : []));
       list.appendChild(c);
     });
+    var offOn = !rangeBad() && hasOff("all");
+    $("orgOffCard").hidden = !offOn;
+    if (offOn) { fillOff($("orgOff"), offLines("all", A)); $("orgOffNote").textContent = OFF_NOTE; }
     renderXfSelects();
   }
   function xfOptions() { return [{ id: "shared", name: "الخزينة العامة" }].concat(ACTS().map(function (a) { return { id: a.id, name: "خزينة مشروع «" + a.name + "»" }; })); }
@@ -3557,12 +3629,25 @@ document.documentElement.lang = "ar";
     if (!party) { say("msg", "اكتب البيان.", true); $("party").focus(); return; }
     var type = document.querySelector('input[name="ttype"]:checked').value;
     try {
-      await treasuryEntry(type, amount, date, party, $("note").value.trim(), "manual", "", state.tgen ? "shared" : undefined);
-      $("amount").value = ""; $("party").value = ""; $("note").value = "";
+      await treasuryEntry(type, amount, date, party, $("note").value.trim(), "manual", "", state.tgen ? "shared" : undefined, $("tcls").value);
+      $("amount").value = ""; $("party").value = ""; $("note").value = ""; $("tcls").value = ""; syncCls();
       say("msg", "تم حفظ الحركة.", false);
       $("amount").focus();
     } catch (err) { say("msg", errText(err), true); }
   });
+  function syncCls() {
+    var type = document.querySelector('input[name="ttype"]:checked').value, sel = $("tcls"), cur = sel.value, opts = clsOptions(type);
+    if (sel.dataset.type !== type) {
+      sel.textContent = "";
+      opts.forEach(function (o) { sel.appendChild(h("option", { value: o[0], text: o[1] })); });
+      sel.dataset.type = type;
+      sel.value = opts.some(function (o) { return o[0] === cur; }) ? cur : "";
+    }
+    $("tclsHint").textContent = clsHintText(type, sel.value);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="ttype"]'), function (r) { r.addEventListener("change", syncCls); });
+  $("tcls").addEventListener("change", syncCls);
+  syncCls();
   $("export").addEventListener("click", exportCsv);
 
   /* ---------- contacts ---------- */
