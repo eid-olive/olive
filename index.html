@@ -47,7 +47,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
-  background: var(--bg); color: var(--fg);
+  background-color: var(--bg); background-image: var(--pat, none); background-size: var(--patsz, auto); color: var(--fg);
   font-family: var(--font-body); font-size: 16px; line-height: 1.7;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -61,6 +61,14 @@ button, input, select { font: inherit; color: inherit; }
 
 header.top { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; }
 header.top h1 { font-size: clamp(28px, 7vw, 40px); }
+.actbanner { position: sticky; top: 8px; z-index: 6; display: flex; align-items: center; min-height: 34px; padding: 4px 16px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.28); }
+.pe-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pe-head h2 { font-size: 20px; min-width: 0; overflow-wrap: anywhere; }
+.pe-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1.5px solid var(--line); }
+.pe-sec h3 { font-size: 17px; }
+.xrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px dashed var(--line); font-variant-numeric: tabular-nums; }
+.hint.err { color: var(--neg); }
+#purEditCard { scroll-margin-top: 56px; }
 .actbar { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--surface); }
 .actrow { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; }
 .actrow .lab { font-weight: 600; }
@@ -182,6 +190,7 @@ td.n.strong { font-weight: 700; }
 .party { font-weight: 600; }
 .meta { color: var(--muted); font-size: 13px; }
 .cell-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-block-start: 6px; }
+.cell-acts .mini { white-space: nowrap; }
 .pill { font-size: 12px; padding: 1px 10px; border-radius: 99px; white-space: nowrap; display: inline-block; }
 .pill.paid { background: var(--pos-soft); color: var(--pos); }
 .pill.pending, .pill.low { background: var(--warn-soft); color: var(--warn); }
@@ -270,6 +279,8 @@ header.top .mini { margin-inline-start: auto; }
     <div class="brand"><h1>قوافل تغلب</h1><span class="tagline">للمنتجات المنتقاة</span></div>
     <span id="saveState" class="save-state" role="status">جارٍ التحميل</span>
   </header>
+
+  <div class="actbanner" id="actBanner" role="status" hidden></div>
 
   <section class="actbar" id="actBar" hidden aria-label="المشروع">
     <div class="actrow">
@@ -395,8 +406,9 @@ header.top .mini { margin-inline-start: auto; }
           <button type="submit" class="btn primary">سجّل الشراء</button>
           <p id="purMsg" class="msg" role="status"></p>
         </form>
-        <p class="hint">يُخصم الإجمالي من الخزينة مباشرة، وتُضاف الكمية إلى المخزن. تكلفة الوحدة في المخزن تُحسب بمتوسط الأسعار.</p>
+        <p class="hint">يُخصم الإجمالي من الخزينة مباشرة، وتُضاف الكمية إلى المخزن. تكلفة الوحدة في المخزن تُحسب بمتوسط الأسعار. لتصحيح سعر شراء قديم أو إضافة مصروف عليه (نقل، تحليل…) اضغط «تعديل» في سجل المشتريات.</p>
       </section>
+      <div class="card" id="purEditCard" hidden><div id="peBody"></div><p id="peMsg" class="msg" role="status"></p></div>
       <section class="card" aria-labelledby="ph2">
         <h2 id="ph2">سجل المشتريات</h2>
         <p class="sumline" id="purSum"></p>
@@ -997,6 +1009,7 @@ document.documentElement.lang = "ar";
   var MAINACT = "main", MAINACT_NAME = "زيت الزيتون";
   var SCOPED = { material: 1, product: 1, purchase: 1, batch: 1, sale: 1, waste: 1, transfer: 1, warehouse: 1, file: 1, seller: 1 };
   try { var savedAct = localStorage.getItem("qt_act"); if (savedAct) state.act = savedAct; } catch (e) { /* storage blocked */ }
+  try { if (localStorage.getItem("qt_multi") === "1") state.view = "org"; } catch (e) { /* storage blocked */ }   /* several projects last time: open on the organization page right away */
   function actOf(d) { return d.act || MAINACT; }
   function KA(kind) { return state.docs.filter(function (d) { return d.kind === kind; }); }
   function K(kind) {
@@ -1263,7 +1276,21 @@ document.documentElement.lang = "ar";
       var links = EA().filter(function (e) { return e.refId === p.id; });
       for (var i = 0; i < links.length; i++) await remove(links[i]);
       await remove(p);
+      if (purExtras(p).length) note = (note ? note + " " : "") + "وحُذفت معه مصاريف الشحنة (" + money(purExtraTotal(p)) + ") من الخزينة. تكلفة الصنف في المخزن لم تتغير.";
       return note;
+    },
+    pextra: async function (d) {
+      var p = KA("purchase").filter(function (x) { return x.id === d.pid; })[0];
+      if (!p) throw biz("لم أجد هذا الشراء.");
+      var ex = purExtras(p).filter(function (x) { return x.id === d.id; })[0];
+      if (!ex) throw biz("هذا المصروف محذوف بالفعل.");
+      var m = p.matId ? matById(p.matId) : null, sp = m ? spreadCost(m, -ex.amount) : null;
+      if (sp && !sp.ok && sp.why === "neg") throw biz("لا يمكن حذف المصروف: قيمته أكبر من قيمة الباقي من الصنف في المخزن.");
+      var te = purXEntry(p, ex.id);
+      if (te) await remove(te);
+      await patch(p, { extras: purExtras(p).filter(function (x) { return x.id !== ex.id; }) });
+      if (sp && sp.ok) { await patch(m, { unitCost: sp.to }); return "تم حذف المصروف ورجعت فلوسه إلى الخزينة. تكلفة «" + m.name + "» رجعت من " + money(sp.from) + " إلى " + money(sp.to) + " للوحدة."; }
+      return "تم حذف المصروف ورجعت فلوسه إلى الخزينة. لم تتغير تكلفة الصنف لأنه لا توجد كمية باقية منه.";
     },
     batch: async function (b) {
       var note = "";
@@ -1538,17 +1565,165 @@ document.documentElement.lang = "ar";
     $("purTotal").value = q > 0 && p > 0 ? fm(r2(q * p)) : "";
     $("purHint").textContent = m ? "موجود في المخزن: " + qf(m.qty) + " " + m.unit + " بتكلفة " + money(m.unitCost) + " للوحدة." : (norm(name) ? "صنف جديد: يُضاف إلى المخزن تلقائيًا." : "");
   }
+  /* ---------- editing a purchase (price only) + extra costs on one batch ----------
+     A cost difference is spread over what is still in stock (Q units at unit cost U): new cost = (Q*U + difference) / Q.
+     Sales already recorded keep the cost stored when they were made. Extra costs are paid from the treasury as source "purchase"
+     (linked to the purchase), so they never count as an operating expense. */
+  function purExtras(p) { return Array.isArray(p.extras) ? p.extras : []; }
+  function purExtraTotal(p) { return r2(sumBy(purExtras(p), function (x) { return x.amount; })); }
+  function purUnitReal(p) { var q = Number(p.qty) || 0; return q > 0 ? r4(((Number(p.total) || 0) + purExtraTotal(p)) / q) : 0; }
+  function purMainEntry(p) { return EA().filter(function (e) { return e.refId === p.id && e.source === "purchase" && !e.xid; })[0] || null; }
+  function purXEntry(p, xid) { return EA().filter(function (e) { return e.refId === p.id && e.source === "purchase" && e.xid === xid; })[0] || null; }
+  function spreadCost(m, delta) {
+    var Q = Number(m.qty) || 0, U = Number(m.unitCost) || 0;
+    if (!(Q > 0)) return { ok: false, why: "zero", from: U, Q: Q };
+    var v = Q * U + delta;
+    if (v < -0.005) return { ok: false, why: "neg", from: U, Q: Q, value: r2(Q * U) };
+    return { ok: true, from: U, to: r4(Math.max(0, v) / Q), Q: Q };
+  }
+  function planPrice(p, price) {
+    var m = p.matId ? matById(p.matId) : null, total = r2((Number(p.qty) || 0) * price), delta = r2(total - (Number(p.total) || 0));
+    return { m: m, total: total, delta: delta, sp: m && delta !== 0 ? spreadCost(m, delta) : null };
+  }
+  function pricePreview(p, raw) {
+    var price = parseFloat(raw);
+    if (!(price >= 0)) return { lines: ["اكتب سعر الوحدة الجديد."], can: false };
+    var P = planPrice(p, price);
+    if (P.delta === 0) return { lines: ["هذا هو السعر الحالي، لا يوجد تغيير."], can: false };
+    var L = ["الإجمالي الجديد: " + money(P.total) + " (" + (P.delta > 0 ? "زيادة " : "نقص ") + money(Math.abs(P.delta)) + ").",
+      P.delta > 0 ? "سيُخصم من الخزينة " + money(P.delta) + " زيادة." : "سيُرد إلى الخزينة " + money(-P.delta) + "."];
+    if (!P.m) L.push("الصنف غير موجود في المخزن الآن، فلن تتغير تكلفته. تتغير الخزينة والشراء فقط.");
+    else if (!P.sp.ok && P.sp.why === "zero") L.push("لا توجد كمية باقية من «" + P.m.name + "» في المخزن، فلا يوجد ما يتوزع عليه الفرق. تتغير الخزينة والشراء فقط، وتكلفة المبيعات القديمة تبقى كما هي.");
+    else if (!P.sp.ok) return { lines: L.concat(["لا يمكن: النقص أكبر من قيمة الباقي من «" + P.m.name + "» في المخزن (" + money(P.sp.value) + ")."]), can: false, bad: true };
+    else L.push("تكلفة «" + P.m.name + "» في المخزن: من " + money(P.sp.from) + " إلى " + money(P.sp.to) + " للوحدة. الفرق يتوزع على الباقي (" + qf(P.sp.Q) + " " + (P.m.unit || "") + ") والمبيعات القديمة تبقى بتكلفتها.");
+    return { lines: L, can: true };
+  }
+  async function savePurPrice(p, raw) {
+    var price = parseFloat(raw);
+    if (!(price >= 0)) throw biz("اكتب سعر الوحدة الجديد.");
+    var P = planPrice(p, price);
+    if (P.delta === 0) throw biz("هذا هو السعر الحالي، لا يوجد تغيير.");
+    if (P.sp && !P.sp.ok && P.sp.why === "neg") throw biz("لا يمكن تخفيض السعر بهذا المقدار: الفرق أكبر من قيمة الباقي في المخزن.");
+    var me = purMainEntry(p);
+    if (!me) throw biz("لم أجد حركة الخزينة الخاصة بهذا الشراء، لذلك لم أعدّل شيئًا.");
+    await patch(me, { amount: P.total, note: qf(p.qty) + " " + (p.unit || "") + " × " + fm(price) });
+    await patch(p, { unitPrice: r4(price), total: P.total });
+    var tail = "";
+    if (P.sp && P.sp.ok) { await patch(P.m, { unitCost: P.sp.to }); tail = " تكلفة «" + P.m.name + "» صارت " + money(P.sp.to) + " للوحدة بدل " + money(P.sp.from) + "."; }
+    else tail = " لم تتغير تكلفة الصنف في المخزن.";
+    return "تم تعديل السعر. الإجمالي " + money(P.total) + (P.delta > 0 ? "، وخُصم من الخزينة " + money(P.delta) + " زيادة." : "، ورجع إلى الخزينة " + money(-P.delta) + ".") + tail;
+  }
+  function extraPreview(p, raw) {
+    var amt = parseFloat(raw);
+    if (!(amt > 0)) return { lines: [], can: true };
+    var m = p.matId ? matById(p.matId) : null;
+    if (!m) return { lines: ["الصنف غير موجود في المخزن الآن، لا يمكن إضافة المصروف على تكلفته."], can: false, bad: true };
+    var sp = spreadCost(m, amt);
+    if (!sp.ok) return { lines: ["لا توجد كمية باقية من «" + m.name + "» في المخزن لتوزيع المصروف عليها. إن أردت تسجيله فاكتبه مصروفًا عاديًا من الخزينة."], can: false, bad: true };
+    return { lines: ["سيُخصم " + money(amt) + " من الخزينة، وتكلفة «" + m.name + "» تتغير من " + money(sp.from) + " إلى " + money(sp.to) + " للوحدة (يتوزع على الباقي: " + qf(sp.Q) + " " + (m.unit || "") + ")."], can: true };
+  }
+  async function addPurExtra(p, label, amount, date) {
+    label = String(label || "").trim();
+    if (!label) throw biz("اكتب نوع المصروف (مثل: نقل أو تحليل).");
+    if (!(amount > 0)) throw biz("أدخل مبلغًا أكبر من صفر.");
+    if (!date) throw biz("اختر التاريخ.");
+    var m = p.matId ? matById(p.matId) : null;
+    if (!m) throw biz("الصنف غير موجود في المخزن الآن، لا يمكن إضافة المصروف على تكلفته.");
+    var sp = spreadCost(m, amount);
+    if (!sp.ok) throw biz("لا توجد كمية باقية من «" + m.name + "» في المخزن لتوزيع المصروف عليها. إن أردت تسجيله فاكتبه مصروفًا عاديًا من الخزينة.");
+    var xid = "x" + Date.now() + Math.random().toString(36).slice(2, 6), amt = r2(amount);
+    var rec = { type: "expense", amount: amt, date: date, party: label + " — " + p.name, note: "مصروف على شحنة شراء بتاريخ " + dateLabel(p.date), source: "purchase", refId: p.id, xid: xid };
+    if (state.act !== MAINACT) rec.act = state.act;
+    await create(rec);
+    await patch(p, { extras: purExtras(p).concat([{ id: xid, label: label, amount: amt, date: date }]) });
+    await patch(m, { unitCost: sp.to });
+    return "تمت إضافة «" + label + "»: خُصم " + money(amt) + " من الخزينة، وتكلفة «" + m.name + "» صارت " + money(sp.to) + " للوحدة بدل " + money(sp.from) + ". لا يُحسب مصروفًا على المشروع.";
+  }
+  function renderPurEdit() {
+    var card = $("purEditCard"), box = $("peBody"), p = state.editPur ? K("purchase").filter(function (x) { return x.id === state.editPur; })[0] : null;
+    box.textContent = "";
+    if (!p) { card.hidden = true; say("peMsg", "", false); return; }
+    card.hidden = false;
+    var dr = (state.peDraft && state.peDraft.id === p.id) ? state.peDraft : (state.peDraft = { id: p.id, price: String(p.unitPrice), label: "", amount: "", date: todayISO() });
+    var m = p.matId ? matById(p.matId) : null;
+    box.appendChild(h("div", { class: "pe-head" }, h("h2", { text: "تعديل شراء: " + p.name }),
+      h("button", { type: "button", class: "mini", text: "إغلاق", onclick: function () { state.editPur = null; state.peDraft = null; render(); } })));
+    var sum = h("div", { class: "cost" });
+    sum.appendChild(costLine("تاريخ الشراء", dateLabel(p.date)));
+    sum.appendChild(costLine("الكمية المشتراة", qf(p.qty) + " " + (p.unit || "")));
+    sum.appendChild(costLine("سعر الوحدة المسجّل", money(p.unitPrice)));
+    sum.appendChild(costLine("إجمالي السعر", money(p.total)));
+    if (purExtras(p).length) {
+      sum.appendChild(costLine("مصاريف الشحنة", money(purExtraTotal(p)), "sub"));
+      sum.appendChild(costLine("سعر الوحدة الفعلي", money(purUnitReal(p)), "total"));
+    }
+    if (m) { sum.appendChild(costLine("الباقي في المخزن", qf(m.qty) + " " + (m.unit || ""), "sub")); sum.appendChild(costLine("تكلفة الوحدة في المخزن", money(m.unitCost), "sub")); }
+    box.appendChild(sum);
+
+    /* 1) price */
+    var priceIn = numInput(dr.price), prev = h("div", { class: "hint", "aria-live": "polite" });
+    var saveBtn = h("button", { type: "submit", class: "btn primary", text: "حفظ السعر الجديد" });
+    function updPrice() {
+      dr.price = priceIn.value;
+      var R = pricePreview(p, priceIn.value);
+      prev.textContent = ""; prev.className = "hint" + (R.bad ? " err" : "");
+      R.lines.forEach(function (t) { prev.appendChild(h("div", { text: t })); });
+      saveBtn.disabled = !R.can;
+    }
+    priceIn.addEventListener("input", updPrice);
+    var pform = h("form", { autocomplete: "off", class: "pe-sec", onsubmit: async function (ev) {
+      ev.preventDefault(); if (debounce(ev)) return;
+      try { var note = await savePurPrice(p, priceIn.value); render(); say("peMsg", note, false); }
+      catch (err) { say("peMsg", errText(err), true); }
+    } }, h("h3", { text: "تعديل سعر الوحدة" }), field("سعر الوحدة الجديد (ج.م)", priceIn), prev, saveBtn);
+    box.appendChild(pform); updPrice();
+
+    /* 2) extra costs on this batch */
+    var xs = h("div", { class: "pe-sec" }, h("h3", { text: "مصاريف على هذه الشحنة (نقل، تحليل…)" }));
+    purExtras(p).forEach(function (x) {
+      xs.appendChild(h("div", { class: "xrow" }, h("span", { text: x.label + " · " + dateLabel(x.date) }), h("b", { text: money(x.amount) }),
+        delBtn({ id: x.id, kind: "pextra", pid: p.id }, "peMsg")));
+    });
+    var dl = h("datalist", { id: "peNames" });
+    ["نقل", "تحليل", "شحن", "تفريغ", "عمولة", "تخزين"].forEach(function (n) { dl.appendChild(h("option", { value: n })); });
+    var lIn = h("input", { type: "text", maxlength: "40", list: "peNames", placeholder: "مثال: نقل" }), aIn = numInput(dr.amount), dIn = h("input", { type: "date" });
+    lIn.value = dr.label; dIn.value = dr.date;
+    var xprev = h("div", { class: "hint", "aria-live": "polite" }), xbtn = h("button", { type: "submit", class: "btn", text: "＋ أضف المصروف إلى الشحنة" });
+    function updX() {
+      dr.label = lIn.value; dr.amount = aIn.value; dr.date = dIn.value;
+      var R = extraPreview(p, aIn.value);
+      xprev.textContent = ""; xprev.className = "hint" + (R.bad ? " err" : "");
+      R.lines.forEach(function (t) { xprev.appendChild(h("div", { text: t })); });
+      xbtn.disabled = !R.can;
+    }
+    [lIn, aIn, dIn].forEach(function (i) { i.addEventListener("input", updX); });
+    xs.appendChild(h("form", { autocomplete: "off", class: "pe-form", onsubmit: async function (ev) {
+      ev.preventDefault(); if (debounce(ev)) return;
+      try {
+        var note = await addPurExtra(p, lIn.value, parseFloat(aIn.value), dIn.value);
+        state.peDraft = { id: p.id, price: String(p.unitPrice), label: "", amount: "", date: todayISO() };
+        render(); say("peMsg", note, false);
+      } catch (err) { say("peMsg", errText(err), true); }
+    } }, dl, field("نوع المصروف", lIn), field("المبلغ (ج.م)", aIn), field("التاريخ", dIn), xprev, xbtn));
+    updX();
+    xs.appendChild(h("p", { class: "hint", text: "المبلغ يُخصم من الخزينة ويُضاف إلى تكلفة هذه الكمية فقط. لا يُحسب مصروفًا على المشروع كله." }));
+    box.appendChild(xs);
+  }
   function renderPurchases() {
     var dl = $("matNames"); dl.textContent = "";
     MATS().forEach(function (m) { dl.appendChild(h("option", { value: m.name, "data-sub": m.unit || "" })); });
     var list = K("purchase").sort(newest);
-    $("purSum").textContent = list.length ? "إجمالي المشتريات: " + money(sumBy(list, function (p) { return p.total; })) : "";
+    renderPurEdit();
+    var xsum = sumBy(list, purExtraTotal);
+    $("purSum").textContent = list.length ? "إجمالي المشتريات: " + money(sumBy(list, function (p) { return p.total; })) + (xsum > 0 ? " · مصاريف الشحنات: " + money(xsum) : "") : "";
     $("purEmpty").hidden = !state.loaded || list.length > 0;
     if (!list.length) { $("purTbl").textContent = ""; return; }
     tbl($("purTbl"), [["التاريخ"], ["اسم الصنف / المادة"], ["الكمية", "n"], ["سعر الوحدة (ج.م)", "n"], ["الإجمالي (ج.م)", "n"], [""]], list.map(function (p) {
       var nm = h("div", null, h("div", { class: "party", text: p.name }));
       if (multiWh() && p.wh && whById(p.wh)) nm.appendChild(h("div", { class: "meta", text: "في " + whName(p.wh) }));
-      return [dateLabel(p.date), nm, qf(p.qty) + " " + (p.unit || ""), fm(p.unitPrice), h("b", { text: fm(p.total) }), delBtn(p, "purMsg")];
+      if (purExtras(p).length) nm.appendChild(h("div", { class: "meta", text: "مصاريف الشحنة " + money(purExtraTotal(p)) + " (" + purExtras(p).map(function (x) { return x.label; }).join("، ") + ") · سعر الوحدة الفعلي " + money(purUnitReal(p)) }));
+      var acts = h("div", { class: "cell-acts" }, h("button", { type: "button", class: "mini", text: state.editPur === p.id ? "مفتوح للتعديل" : "تعديل", onclick: function () { state.editPur = p.id; state.peDraft = null; say("peMsg", "", false); render(); try { $("purEditCard").scrollIntoView({ block: "start", behavior: "smooth" }); } catch (e) { /* old browser */ } } }), delBtn(p, "purMsg"));
+      return [dateLabel(p.date), nm, qf(p.qty) + " " + (p.unit || ""), fm(p.unitPrice), h("b", { text: fm(p.total) }), acts];
     }));
   }
   $("purForm").addEventListener("submit", async function (ev) {
@@ -3556,12 +3731,14 @@ document.documentElement.lang = "ar";
     var list = $("orgList"); list.textContent = "";
     var gc = h("div", { class: "projcard gen" });
     gc.appendChild(h("div", { class: "projhead" }, h("h3", { text: "الخزينة العامة" }),
-      h("button", { type: "button", class: "mini", text: "فتح الخزينة العامة", onclick: function () { state.tgen = true; state.view = "treasury"; render(); } })));
+      h("button", { type: "button", class: "mini", text: "فتح الخزينة العامة", onclick: function () { state.viewTouched = true; state.tgen = true; state.view = "treasury"; render(); } })));
     orgLines(gc, [["رصيد الخزينة العامة", (gen < 0 ? "−" : "") + money(Math.abs(gen)), "total"], ["مصروفات عامة في الفترة", money(sh.opexTotal), "sub"]]);
     list.appendChild(gc);
     ACTS().forEach(function (a) {
       var P = profitData(a.id), bal = balOf(a.id);
       var c = h("div", { class: "projcard" });
+      var tk = multiAct() ? themeKey(a.id) : null;
+      if (tk) c.style.borderInlineStart = "6px solid " + (isDark() ? THEMES[tk].D : THEMES[tk].L).accent;
       c.appendChild(h("div", { class: "projhead" }, h("h3", { text: a.name }),
         h("button", { type: "button", class: "mini", text: "فتح المشروع", onclick: function () { switchAct(a.id); state.view = "treasury"; render(); } })));
       orgLines(c, [
@@ -4006,6 +4183,7 @@ document.documentElement.lang = "ar";
     $("actName").focus();
   }
   function switchAct(id) {
+    state.viewTouched = true; state.editPur = null; state.peDraft = null;
     state.act = id; state.actForm = null; state.openMat = null; state.confirmId = null; state.tgen = false; state.filter = "all";
     state.swh = "all"; state.fromWh = MAIN; state.toWh = MAIN; state.renWh = null; state.editC = null; state.openF = null;
     state.xpFor = null; state.seForm = null; state.editSe = null; state.msgSale = null; state.stSeller = null; state.stOpen = false;
@@ -4043,7 +4221,7 @@ document.documentElement.lang = "ar";
     try {
       if (renaming) { await patch(actById(state.act), { name: n }); say("actMsg", "تم تغيير الاسم.", false); }
       else {
-        var id = await create({ kind: "activity", name: n });
+        var id = await create({ kind: "activity", name: n, theme: pickNewTheme(n) });
         state.newAct = id; switchAct(id);
         if (state.view === "org") state.view = "treasury";
         say("actMsg", "تمت إضافة مشروع «" + n + "» وأنت تعمل عليه الآن. ابدأ بتحويل رأس ماله من «المؤسسة» أو بتسجيل رصيد افتتاحي في خزينته.", false);
@@ -4053,10 +4231,97 @@ document.documentElement.lang = "ar";
     } catch (err) { say("actMsg", errText(err), true); }
   });
   $("actCancel").addEventListener("click", function () { state.actForm = null; say("actMsg", "", false); render(); });
+
+  /* ---------- each project has its own background colour + light pattern, so you always know which one is open ---------- */
+  function svgUri(w, hh, body) { return 'url("data:image/svg+xml,' + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='" + w + "' height='" + hh + "'>" + body + "</svg>") + '")'; }
+  var PATS = {
+    leaf: function (c, o) { return { img: svgUri(96, 96, "<g fill='" + c + "' fill-opacity='" + o + "'><path transform='translate(18 46) rotate(-40)' d='M0 0Q10-16 0-34Q-10-16 0 0Z'/><path transform='translate(66 80) rotate(35)' d='M0 0Q10-16 0-34Q-10-16 0 0Z'/><path transform='translate(78 30) rotate(-130)' d='M0 0Q8-13 0-27Q-8-13 0 0Z'/><ellipse cx='60' cy='16' rx='6' ry='8' transform='rotate(25 60 16)'/><ellipse cx='26' cy='80' rx='5.5' ry='7.5' transform='rotate(-20 26 80)'/></g>"), size: "96px 96px" }; },
+    honey: function (c, o) {
+      var bee = function (x, y, r) { return "<g transform='translate(" + x + " " + y + ") rotate(" + r + ")'><ellipse cx='-5' cy='-8' rx='7' ry='3.6' transform='rotate(-25 -5 -8)'/><ellipse cx='5' cy='-8' rx='7' ry='3.6' transform='rotate(25 5 -8)'/><ellipse cx='0' cy='0' rx='11' ry='6.5'/><circle cx='-13' cy='0' r='3.6'/><path d='M-3-6V6M3-6V6M9-4V4' stroke='#000' stroke-opacity='.55' stroke-width='2' fill='none'/></g>"; };
+      return { img: svgUri(260, 260, "<g fill='" + c + "' fill-opacity='" + (o * 1.1) + "'>" + bee(70, 80, -20) + bee(194, 196, 25) + "</g>") + ", " + svgUri(56, 100, "<g fill='none' stroke='" + c + "' stroke-opacity='" + o + "' stroke-width='1.6'><path d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100'/><path d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34'/></g>"), size: "260px 260px, 56px 100px" };
+    },
+    waves: function (c, o) { return { img: svgUri(64, 24, "<path d='M0 12Q16 0 32 12T64 12' fill='none' stroke='" + c + "' stroke-opacity='" + o + "' stroke-width='2'/>"), size: "64px 24px" }; },
+    dots: function (c, o) { return { img: svgUri(26, 26, "<g fill='" + c + "' fill-opacity='" + o + "'><circle cx='7' cy='7' r='2.8'/><circle cx='20' cy='20' r='2.8'/></g>"), size: "26px 26px" }; },
+    diamonds: function (c, o) { return { img: svgUri(44, 44, "<path d='M22 4L40 22L22 40L4 22Z' fill='none' stroke='" + c + "' stroke-opacity='" + o + "' stroke-width='1.8'/>"), size: "44px 44px" }; },
+    crosses: function (c, o) { return { img: svgUri(40, 40, "<path d='M20 11V29M11 20H29' stroke='" + c + "' stroke-opacity='" + o + "' stroke-width='2.4' stroke-linecap='round'/>"), size: "40px 40px" }; },
+    zigzag: function (c, o) { return { img: svgUri(48, 30, "<path d='M0 24L12 8L24 24L36 8L48 24' fill='none' stroke='" + c + "' stroke-opacity='" + o + "' stroke-width='2'/>"), size: "48px 30px" }; },
+    stripes: function (c, o) { return { img: svgUri(18, 18, "<path d='M-2 20L20-2M-2 2L2-2M16 20L20 16' stroke='" + c + "' stroke-opacity='" + o + "' stroke-width='1.8'/>"), size: "18px 18px" }; }
+  };
+  /* L = light mode, D = dark mode. pc/po = pattern colour and strength; accent is dark enough for white text in light mode and light enough for dark text in dark mode */
+  var THEMES = {
+    olive: { pat: "leaf",
+      L: { bg: "#dfe9c8", surface: "#f7faef", line: "#c0d19c", accent: "#3f5f12", soft: "#dce7c1", pc: "#456a14", po: 0.2 },
+      D: { bg: "#101808", surface: "#182110", line: "#2d3b20", accent: "#b5d26b", soft: "#25321a", pc: "#b5d26b", po: 0.12 } },
+    honey: { pat: "honey",
+      L: { bg: "#f6e2a0", surface: "#fffaea", line: "#e4cb7c", accent: "#7a5200", soft: "#f6e5a8", pc: "#b07a00", po: 0.3 },
+      D: { bg: "#1f1606", surface: "#292009", line: "#4a3913", accent: "#f2c14e", soft: "#3a2c0c", pc: "#f2c14e", po: 0.16 } },
+    sea: { pat: "waves",
+      L: { bg: "#d6e8f4", surface: "#f4f9fd", line: "#b3cfe3", accent: "#1d5a86", soft: "#d2e4f1", pc: "#1d5a86", po: 0.22 },
+      D: { bg: "#08131d", surface: "#0f1d2b", line: "#1f3850", accent: "#7cc0ee", soft: "#17304a", pc: "#7cc0ee", po: 0.14 } },
+    rose: { pat: "dots",
+      L: { bg: "#f2d8da", surface: "#fdf4f4", line: "#e1b6ba", accent: "#8f2d3a", soft: "#f1d3d6", pc: "#9b3442", po: 0.22 },
+      D: { bg: "#1b0c10", surface: "#27141a", line: "#472228", accent: "#f29aa6", soft: "#3b1a20", pc: "#f29aa6", po: 0.14 } },
+    violet: { pat: "diamonds",
+      L: { bg: "#e3daf1", surface: "#f8f5fd", line: "#c8b9e2", accent: "#5b3a91", soft: "#e0d6f0", pc: "#5b3a91", po: 0.2 },
+      D: { bg: "#120d1d", surface: "#1b1430", line: "#33284d", accent: "#c3a6f2", soft: "#2a1f45", pc: "#c3a6f2", po: 0.14 } },
+    teal: { pat: "crosses",
+      L: { bg: "#d0eae6", surface: "#f2faf8", line: "#a5d1ca", accent: "#12665d", soft: "#cbe6e1", pc: "#12665d", po: 0.22 },
+      D: { bg: "#071618", surface: "#0e2124", line: "#1b3b3f", accent: "#6fd6c6", soft: "#12333a", pc: "#6fd6c6", po: 0.14 } },
+    terracotta: { pat: "zigzag",
+      L: { bg: "#f4dbc8", surface: "#fdf6f0", line: "#e1bc9f", accent: "#9a4a1a", soft: "#f1d6c1", pc: "#9a4a1a", po: 0.22 },
+      D: { bg: "#1c0f07", surface: "#281910", line: "#48301e", accent: "#f0a878", soft: "#3a2314", pc: "#f0a878", po: 0.14 } },
+    slate: { pat: "stripes",
+      L: { bg: "#e3dcd2", surface: "#f8f5f1", line: "#cabfb0", accent: "#5a4630", soft: "#e2d9cb", pc: "#5a4630", po: 0.2 },
+      D: { bg: "#16110c", surface: "#1f1913", line: "#3a3025", accent: "#d6b88e", soft: "#2d241a", pc: "#d6b88e", po: 0.14 } }
+  };
+  var AUTO_THEMES = ["sea", "rose", "violet", "teal", "terracotta", "slate"];
+  var themeMQ = null; try { themeMQ = window.matchMedia("(prefers-color-scheme: dark)"); } catch (e) { themeMQ = null; }
+  function isDark() { var t = document.documentElement.getAttribute("data-theme"); return t === "dark" || (t !== "light" && !!(themeMQ && themeMQ.matches)); }
+  function themeKey(id) {
+    if (id === MAINACT) return "olive";
+    var a = actById(id); if (!a) return null;
+    if (a.theme && THEMES[a.theme]) return a.theme;
+    var n = String(a.name || "");
+    if (/عسل|نحل/.test(n)) return "honey";                    /* projects made before this feature */
+    if (/زيت|زيتون/.test(n)) return "olive";
+    var hs = 0; String(id).split("").forEach(function (ch) { hs = (hs * 31 + ch.charCodeAt(0)) % 100003; });
+    return AUTO_THEMES[hs % AUTO_THEMES.length];
+  }
+  /* the look given to a project that is being created now: its own name decides (honey / olive), otherwise the first colour nobody uses yet */
+  function pickNewTheme(name) {
+    var used = {}; ACTS().forEach(function (a) { used[themeKey(a.id)] = 1; });
+    if (/عسل|نحل/.test(name) && !used.honey) return "honey";
+    var free = AUTO_THEMES.concat(["honey", "olive"]).filter(function (k) { return !used[k]; });
+    return free.length ? free[0] : AUTO_THEMES[ACTS().length % AUTO_THEMES.length];
+  }
+  var THEME_VARS = ["--bg", "--surface", "--line", "--accent", "--accent-soft", "--pat", "--patsz"], themeSig = "x";
+  function applyTheme() {
+    var root = document.documentElement, key = (multiAct() && state.view !== "org" && !state.tgen) ? themeKey(state.act) : null, th = key && THEMES[key];
+    var ban = $("actBanner"), meta = document.querySelector('meta[name="theme-color"]');
+    var sig = th ? key + (isDark() ? "d" : "l") + "|" + actName(state.act) : "";
+    if (sig === themeSig) return;
+    themeSig = sig;
+    if (!th) {
+      THEME_VARS.forEach(function (v) { root.style.removeProperty(v); });
+      root.removeAttribute("data-proj");
+      if (ban) { ban.hidden = true; ban.textContent = ""; }
+      if (meta) meta.setAttribute("content", "#000000");
+      return;
+    }
+    var P = isDark() ? th.D : th.L, pat = PATS[th.pat](P.pc, P.po);
+    root.style.setProperty("--bg", P.bg); root.style.setProperty("--surface", P.surface); root.style.setProperty("--line", P.line);
+    root.style.setProperty("--accent", P.accent); root.style.setProperty("--accent-soft", P.soft);
+    root.style.setProperty("--pat", pat.img); root.style.setProperty("--patsz", pat.size);
+    root.setAttribute("data-proj", key);
+    if (ban) { ban.hidden = false; ban.textContent = "المشروع المفتوح: " + actName(state.act); }
+    if (meta) meta.setAttribute("content", P.bg);
+  }
+  if (themeMQ) { var onScheme = function () { themeSig = "x"; applyTheme(); }; if (themeMQ.addEventListener) themeMQ.addEventListener("change", onScheme); else if (themeMQ.addListener) themeMQ.addListener(onScheme); }
   function render() {
     if (state.loaded && state.act !== MAINACT && !actById(state.act) && state.act !== state.newAct) state.act = MAINACT;
     if (state.newAct && actById(state.newAct)) state.newAct = null;
     try { localStorage.setItem("qt_act", state.act); } catch (e) { /* storage blocked */ }
+    applyTheme();
     renderStatus(); renderViews(); renderActBar(); renderMig(); renderWhSelects();
     VIEWS.forEach(function (v) { $("v_" + v[0]).hidden = state.view !== v[0]; });
     if (state.view === "treasury") renderTreasury();
@@ -4103,7 +4368,8 @@ document.documentElement.lang = "ar";
     col = db.collection("olive");
     col.onSnapshot(function (snap) {
       state.docs = snap.docs.map(function (d) { return Object.assign({}, d.data() || {}, { id: d.id }); });
-      if (!state.loaded && !state.viewTouched && multiAct()) state.view = "org";
+      if (!state.viewTouched) { if (multiAct()) state.view = "org"; else if (state.view === "org") state.view = "treasury"; }
+      lsSet("qt_multi", multiAct() ? "1" : "0");
       state.loaded = true; state.mode = "saved"; render();
     }, function () { state.mode = "error"; state.loaded = true; render(); });
     if (uid) {
