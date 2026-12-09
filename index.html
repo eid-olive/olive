@@ -97,6 +97,7 @@ section.card.collapsed > h2.fold { margin-block-end: 0; }
 .save-state.bad { color: var(--neg); border-color: var(--neg); }
 .views { display: flex; gap: 0 18px; flex-wrap: wrap; border-block-end: 1.5px solid var(--fg); }
 .views button { min-height: 46px; padding-inline: 4px; border: 0; background: transparent; font-weight: 600; cursor: pointer; border-block-end: 4px solid transparent; margin-block-end: -1.5px; color: var(--muted); }
+.orgviews { border-block-end-width: 1px; border-block-end-color: var(--line); }
 .views button[aria-current="page"] { color: var(--fg); border-block-end-color: var(--accent); }
 .btn { min-height: 44px; padding-inline: 18px; border-radius: 4px; border: 1.5px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 500; }
 .btn:hover { border-color: var(--accent); }
@@ -281,6 +282,7 @@ header.top .mini { margin-inline-start: auto; }
   </header>
 
   <div class="actbanner" id="actBanner" role="status" hidden></div>
+  <nav class="views orgviews" id="orgViews" aria-label="صفحات المؤسسة"></nav>
 
   <section class="actbar" id="actBar" hidden aria-label="المشروع">
     <div class="actrow">
@@ -295,7 +297,7 @@ header.top .mini { margin-inline-start: auto; }
     <p class="msg" id="actMsg" role="status"></p>
     <p class="hint" id="actHint"></p>
   </section>
-  <nav class="views" id="views" aria-label="أقسام المشروع"></nav>
+  <nav class="views" id="views" aria-label="صفحات المشروع"></nav>
   <div id="migBanner"></div>
 
   <!-- ======== المؤسسة ======== -->
@@ -882,6 +884,7 @@ header.top .mini { margin-inline-start: auto; }
           <div class="field"><label for="fCat">التصنيف</label><select id="fCat"></select></div>
           <div class="field"><label for="fDate">التاريخ</label><input id="fDate" type="date"></div>
         </div>
+        <div class="field"><label for="fScope">يتبع</label><select id="fScope"></select></div>
         <div class="field"><label for="fNote">ملاحظة (اختياري)</label><input id="fNote" type="text" maxlength="160"></div>
         <button type="submit" class="btn primary" id="fSave" disabled>حفظ الصورة</button>
         <p id="fMsg" class="msg" role="status"></p>
@@ -890,10 +893,11 @@ header.top .mini { margin-inline-start: auto; }
     <section class="card" aria-labelledby="fh2">
       <h2 id="fh2">المعرض</h2>
       <div class="field"><label for="fSearch">بحث بالعنوان أو الملاحظة</label><input id="fSearch" type="search" autocomplete="off"></div>
+      <div class="tabs" id="fScopeTabs" role="group" aria-label="تصفية حسب المشروع"></div>
       <div class="tabs" id="fTabs" role="group" aria-label="تصفية حسب التصنيف"></div>
       <ul class="gallery" id="fGrid"></ul>
       <p class="empty" id="fEmpty" hidden></p>
-      <p class="hint">تُضغط الصورة قبل حفظها لتبقى صغيرة، وتظهر لشريكك مباشرة. النسخة الاحتياطية (JSON) لا تشمل الصور.</p>
+      <p class="hint">تُضغط الصورة قبل حفظها لتبقى صغيرة، وتظهر لشريكك مباشرة. كل الصور هنا مشتركة بين المشاريع: اختر «عام» أو مشروعًا معينًا عند الحفظ. النسخة الاحتياطية (JSON) لا تشمل الصور.</p>
     </section>
     <div class="viewer" id="fViewer" role="dialog" aria-modal="true" aria-labelledby="vTitle" hidden>
       <div class="vbox">
@@ -913,6 +917,7 @@ header.top .mini { margin-inline-start: auto; }
             <div class="field"><label for="vCatIn">التصنيف</label><select id="vCatIn"></select></div>
             <div class="field"><label for="vNoteIn">ملاحظة</label><input id="vNoteIn" type="text" maxlength="160"></div>
           </div>
+          <div class="field"><label for="vScopeIn">يتبع</label><select id="vScopeIn"></select></div>
           <div class="btns"><button type="submit" class="btn primary">حفظ التعديل</button><button type="button" class="btn" id="vCancel">إلغاء</button></div>
         </form>
         <p id="vMsg" class="msg" role="status"></p>
@@ -930,8 +935,12 @@ document.documentElement.lang = "ar";
 (function () {
   "use strict";
   var HOSTED = !!window.__oliveHosted;
-  var VIEWS = [["org", "المؤسسة"], ["treasury", "الخزينة"], ["purchases", "المشتريات"], ["stock", "المخزن"], ["production", "الإنتاج"], ["waste", "الهالك"], ["sales", "المبيعات"], ["bundles", "الباقات"], ["customers", "العملاء"], ["profit", "صافي الربح"], ["contacts", "جهات الاتصال"]];
-  if (HOSTED) VIEWS.push(["files", "الملفات والصور"]);
+  /* two rows of tabs: pages of the whole organization (shared by every project) and pages of one project */
+  var ORG_VIEWS = [["org", "المؤسسة"], ["bundles", "الباقات"], ["customers", "العملاء"], ["contacts", "جهات الاتصال"]];
+  if (HOSTED) ORG_VIEWS.push(["files", "الملفات والصور"]);
+  var PROJ_VIEWS = [["treasury", "الخزينة"], ["purchases", "المشتريات"], ["stock", "المخزن"], ["production", "الإنتاج"], ["waste", "الهالك"], ["sales", "المبيعات"], ["profit", "صافي الربح"]];
+  var VIEWS = ORG_VIEWS.concat(PROJ_VIEWS);
+  function orgLevel(v) { var w = v || state.view; return ORG_VIEWS.some(function (x) { return x[0] === w; }); }
   var UNITS = ["كجم", "جرام", "لتر", "متر", "قطعة", "علبة", "لوح", "كرتونة"];
   var REASONS = ["تلف أثناء التخزين", "انتهاء صلاحية", "كسر", "عيب تصنيع", "فاقد أثناء التصنيع", "سوء نقل"];
   var now = new Date();
@@ -3920,9 +3929,19 @@ document.documentElement.lang = "ar";
   /* ---------- files & photos (stored compressed in the shared database) ---------- */
   var FCATS = ["فواتير", "إيصالات", "عقود", "هويات وأوراق رسمية", "صور المنتج", "أخرى"];
   var FULL_MAX = 700000, viewerFull = null, viewerUrl = null, viewerOpener = null;
-  function FILES() { return K("file").sort(newest); }
+  /* files belong to the whole organization: "shared" (general) or one project (act); the page lists all of them */
+  function FILES() { return KA("file").sort(newest); }
   function fCat(d) { return FCATS.indexOf(d.cat) >= 0 ? d.cat : "أخرى"; }
-  function fileById(id) { return K("file").filter(function (d) { return d.id === id; })[0] || null; }
+  function fileById(id) { return KA("file").filter(function (d) { return d.id === id; })[0] || null; }
+  function fScopeOf(d) { return d.act === "shared" ? "shared" : actOf(d); }
+  function fScopeName(d) { var sc = fScopeOf(d); return sc === "shared" ? "عام" : actName(sc); }
+  function fillScope(sel, want) {
+    var cur = want || sel.value || "shared";
+    sel.textContent = "";
+    sel.appendChild(h("option", { value: "shared", text: "عام (كل المشاريع)" }));
+    ACTS().forEach(function (a) { sel.appendChild(h("option", { value: a.id, text: a.name })); });
+    sel.value = cur === "shared" || actById(cur) ? cur : "shared";
+  }
   function loadBitmap(file) {
     return (async function () {
       if (window.createImageBitmap) {
@@ -3993,21 +4012,29 @@ document.documentElement.lang = "ar";
     var p = state.pending;
     if (!p) { say("fMsg", "اختر صورة أولًا.", true); return; }
     if (!col) { say("fMsg", "الحفظ غير متاح في هذا العرض.", true); return; }
-    var cat = $("fCat").value, date = $("fDate").value || todayISO();
+    var cat = $("fCat").value, date = $("fDate").value || todayISO(), scope = $("fScope").value || "shared";
     var title = $("fTitle").value.trim() || (cat + " " + dateLabel(date));
     var mref = col.doc(), iid = "~" + mref.id;
     $("fSave").disabled = true; say("fMsg", "جارٍ الحفظ…", false);
     try {
       await col.doc(iid).set({ kind: "fileimg", parent: mref.id, data: p.full, createdAt: Date.now() });
       try {
-        await mref.set({ kind: "file", act: state.act !== MAINACT ? state.act : undefined, title: title, cat: cat, date: date, note: $("fNote").value.trim(), thumb: p.thumb, imgId: iid, w: p.w, h: p.h, bytes: p.bytes, createdAt: Date.now() });
+        await mref.set({ kind: "file", act: scope !== MAINACT ? scope : undefined, title: title, cat: cat, date: date, note: $("fNote").value.trim(), thumb: p.thumb, imgId: iid, w: p.w, h: p.h, bytes: p.bytes, createdAt: Date.now() });
       } catch (e2) { try { await col.doc(iid).delete(); } catch (e3) { /* ignore */ } throw e2; }
       $("fTitle").value = ""; $("fNote").value = ""; clearPending();
       say("fMsg", "تم حفظ الصورة.", false);
     } catch (err) { $("fSave").disabled = false; say("fMsg", errText(err), true); }
   });
   function renderFiles() {
-    var all = FILES(), tabs = $("fTabs");
+    var everyFile = FILES(), tabs = $("fTabs"), fs = state.fscope || "all";
+    if (fs !== "all" && fs !== "shared" && !actById(fs)) fs = state.fscope = "all";
+    fillScope($("fScope"));
+    var stabs = $("fScopeTabs"); stabs.textContent = "";
+    [["all", "كل الملفات"], ["shared", "عام"]].concat(ACTS().map(function (a) { return [a.id, a.name]; })).forEach(function (x) {
+      var n = x[0] === "all" ? everyFile.length : everyFile.filter(function (d) { return fScopeOf(d) === x[0]; }).length;
+      stabs.appendChild(h("button", { type: "button", class: "tab", "aria-pressed": String(fs === x[0]), text: x[1] + " (" + n + ")", onclick: function () { state.fscope = x[0]; renderFiles(); } }));
+    });
+    var all = fs === "all" ? everyFile : everyFile.filter(function (d) { return fScopeOf(d) === fs; });
     tabs.textContent = "";
     [["all", "الكل"]].concat(FCATS.map(function (x) { return [x, x]; })).forEach(function (x) {
       var n = x[0] === "all" ? all.length : all.filter(function (d) { return fCat(d) === x[0]; }).length;
@@ -4020,19 +4047,19 @@ document.documentElement.lang = "ar";
       var b = h("button", { type: "button", class: "gcard", onclick: function () { openFile(d.id, b); } },
         h("img", { src: d.thumb || "", alt: d.title || "صورة" }),
         h("span", { class: "gt", text: d.title || "بدون عنوان" }),
-        h("span", { class: "gm", text: dateLabel(d.date) + " · " + fCat(d) }));
+        h("span", { class: "gm", text: dateLabel(d.date) + " · " + fCat(d) + " · " + fScopeName(d) }));
       ul.appendChild(h("li", null, b));
     });
     var em = $("fEmpty");
     em.hidden = !state.loaded || list.length > 0;
-    em.textContent = all.length ? "لا توجد نتائج مطابقة." : "لا توجد صور بعد. التقط صورة أو اخترها من المعرض في الأعلى.";
+    em.textContent = all.length ? "لا توجد نتائج مطابقة." : (everyFile.length ? "لا توجد صور في هذا القسم." : "لا توجد صور بعد. التقط صورة أو اخترها من المعرض في الأعلى.");
     if (state.openF) refreshViewer();
   }
   function refreshViewer() {
     var d = state.openF ? fileById(state.openF) : null;
     if (!d) { if (state.openF) closeViewer(); return; }
     $("vTitle").textContent = d.title || "بدون عنوان";
-    $("vMeta").textContent = dateLabel(d.date) + " · " + fCat(d) + (d.note ? " · " + d.note : "");
+    $("vMeta").textContent = dateLabel(d.date) + " · " + fCat(d) + " · " + fScopeName(d) + (d.note ? " · " + d.note : "");
     $("vForm").hidden = !state.vEdit;
     var asking = state.confirmId === d.id;
     $("vDel").textContent = asking ? "اضغط مرة أخرى للحذف" : "حذف";
@@ -4079,7 +4106,7 @@ document.documentElement.lang = "ar";
   });
   $("vEdit").addEventListener("click", function () {
     var d = fileById(state.openF); if (!d) return;
-    $("vTitleIn").value = d.title || ""; $("vCatIn").value = fCat(d); $("vNoteIn").value = d.note || "";
+    $("vTitleIn").value = d.title || ""; $("vCatIn").value = fCat(d); $("vNoteIn").value = d.note || ""; fillScope($("vScopeIn"), fScopeOf(d));
     state.vEdit = true; refreshViewer(); $("vTitleIn").focus();
   });
   $("vCancel").addEventListener("click", function () { state.vEdit = false; refreshViewer(); });
@@ -4087,7 +4114,7 @@ document.documentElement.lang = "ar";
     ev.preventDefault(); if (debounce(ev)) return;
     var d = fileById(state.openF); if (!d) return;
     var title = $("vTitleIn").value.trim() || d.title;
-    try { await patch(d, { title: title, cat: $("vCatIn").value, note: $("vNoteIn").value.trim() }); state.vEdit = false; refreshViewer(); say("vMsg", "تم حفظ التعديل.", false); }
+    try { await patch(d, { title: title, cat: $("vCatIn").value, note: $("vNoteIn").value.trim(), act: $("vScopeIn").value || fScopeOf(d) }); state.vEdit = false; refreshViewer(); say("vMsg", "تم حفظ التعديل.", false); }
     catch (err) { say("vMsg", errText(err), true); }
   });
   $("vDel").addEventListener("click", async function () {
@@ -4115,12 +4142,16 @@ document.documentElement.lang = "ar";
     el.className = "save-state " + s[1];
   }
   function renderViews() {
-    var nav = $("views"); nav.textContent = "";
-    VIEWS.forEach(function (v) {
-      var b = h("button", { type: "button", text: v[1] + (v[0] === "customers" ? dueBadge() : ""), onclick: function () { state.view = v[0]; state.viewTouched = true; say("actMsg", "", false); render(); } });
-      if (state.view === v[0]) b.setAttribute("aria-current", "page");
-      nav.appendChild(b);
-    });
+    function fill(nav, list) {
+      nav.textContent = "";
+      list.forEach(function (v) {
+        var b = h("button", { type: "button", text: v[1] + (v[0] === "customers" ? dueBadge() : ""), onclick: function () { state.view = v[0]; state.viewTouched = true; say("actMsg", "", false); render(); } });
+        if (state.view === v[0]) b.setAttribute("aria-current", "page");
+        nav.appendChild(b);
+      });
+    }
+    fill($("orgViews"), ORG_VIEWS); fill($("views"), PROJ_VIEWS);
+    $("views").hidden = orgLevel();   /* the project row appears only inside a project */
   }
   function renderMig() {
     var b = $("migBanner"); b.textContent = "";
@@ -4192,7 +4223,7 @@ document.documentElement.lang = "ar";
     resetProdForm();
   }
   function renderActBar() {
-    var bar = $("actBar"), inOrg = state.view === "org";
+    var bar = $("actBar"), inOrg = orgLevel();
     bar.hidden = false;
     $("actLab").textContent = inOrg ? "المشاريع:" : "المشروع:";
     var chips = $("actChips"); chips.textContent = "";
@@ -4208,7 +4239,7 @@ document.documentElement.lang = "ar";
     }
     $("actForm").hidden = !state.actForm;
     $("actHint").textContent = inOrg
-      ? "صفحة المؤسسة تجمع الخزينة العامة وكل المشاريع. اضغط اسم مشروع أو «فتح المشروع» لتعمل عليه."
+      ? (state.view === "org" ? "صفحة المؤسسة تجمع الخزينة العامة وكل المشاريع. اضغط اسم مشروع أو «فتح المشروع» لتعمل عليه." : "هذه الصفحة للمؤسسة كلها وليست تابعة لمشروع معين. اضغط اسم مشروع لتعمل عليه.")
       : (multiAct()
         ? "كل ما في الصفحات التالية يخص مشروع «" + actName(state.act) + "» وحده. لرؤية كل المشاريع افتح «المؤسسة»."
         : "لإضافة مشروع جديد مثل عسل النحل اضغط «＋ مشروع جديد». لكل مشروع خزينته ومخزونه وأرباحه وجهات اتصاله وملفاته منفصلة.");
@@ -4223,7 +4254,7 @@ document.documentElement.lang = "ar";
       else {
         var id = await create({ kind: "activity", name: n, theme: pickNewTheme(n) });
         state.newAct = id; switchAct(id);
-        if (state.view === "org") state.view = "treasury";
+        if (orgLevel()) state.view = "treasury";
         say("actMsg", "تمت إضافة مشروع «" + n + "» وأنت تعمل عليه الآن. ابدأ بتحويل رأس ماله من «المؤسسة» أو بتسجيل رصيد افتتاحي في خزينته.", false);
       }
       state.actForm = null; $("actName").value = "";
@@ -4296,7 +4327,7 @@ document.documentElement.lang = "ar";
   }
   var THEME_VARS = ["--bg", "--surface", "--line", "--accent", "--accent-soft", "--pat", "--patsz"], themeSig = "x";
   function applyTheme() {
-    var root = document.documentElement, key = (multiAct() && state.view !== "org" && !state.tgen) ? themeKey(state.act) : null, th = key && THEMES[key];
+    var root = document.documentElement, key = (multiAct() && !orgLevel() && !state.tgen) ? themeKey(state.act) : null, th = key && THEMES[key];
     var ban = $("actBanner"), meta = document.querySelector('meta[name="theme-color"]');
     var sig = th ? key + (isDark() ? "d" : "l") + "|" + actName(state.act) : "";
     if (sig === themeSig) return;
