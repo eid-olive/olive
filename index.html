@@ -136,6 +136,12 @@ input[readonly] { background: var(--accent-soft); font-weight: 600; }
 #bLines { display: flex; flex-direction: column; gap: 12px; }
 #saleGiftBox, #bGiftBox { display: flex; flex-direction: column; gap: 12px; }
 .bline.gift { border-style: dashed; }
+#nBody { font-family: inherit; font-size: 16px; line-height: 1.9; min-height: 240px; direction: rtl; }
+.nbody { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; margin: 0; }
+.nbody.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.item.note.pinned { border-inline-start: 4px solid var(--warn); padding-inline-start: 12px; }
+.pname { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.lowline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
 #sellerBox, #stBody { display: flex; flex-direction: column; gap: 14px; }
 .chk { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
 .chk input { width: 22px; height: 22px; accent-color: var(--accent); }
@@ -230,6 +236,9 @@ td.n.strong { font-weight: 700; }
 .prod-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
 .prod-row .field { width: 110px; }
 .need { list-style: none; margin: 0; padding: 0; font-size: 14px; display: grid; gap: 2px; }
+.need li.has-skip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 4px 0; }
+.need li.hint { font-size: 13px; }
+.chk.skip { font-size: 13px; color: var(--muted); }
 .hist { list-style: none; margin: 0; padding: 0; }
 .hist li { padding: 10px 0; border-block-start: 1px solid var(--line); display: grid; gap: 2px; }
 .hist li:first-child { border-block-start: 0; }
@@ -435,6 +444,7 @@ header.top .mini { margin-inline-start: auto; }
     <section class="card" aria-labelledby="sh2">
       <h2 id="sh2">المنتجات الجاهزة</h2>
       <div class="tbl-wrap"><table id="finTbl"></table></div>
+      <div id="finMin"></div>
       <p class="empty" id="finEmpty" hidden>لا توجد منتجات جاهزة بعد. أنشئ منتجًا وصنّعه من قسم الإنتاج.</p>
     </section>
     <section class="card" id="mvCard" aria-labelledby="sh4" hidden>
@@ -878,6 +888,39 @@ header.top .mini { margin-inline-start: auto; }
     </section>
   </div>
 
+  <!-- ======== الملاحظات ======== -->
+  <div class="view" id="v_notes" hidden>
+    <section class="card" id="nFormCard" aria-labelledby="nFormTitle" hidden>
+      <h2 id="nFormTitle">ملاحظة جديدة</h2>
+      <form id="nForm" autocomplete="off" novalidate>
+        <div class="field"><label for="nTitle">العنوان</label><input id="nTitle" type="text" maxlength="100" placeholder="مثال: اتفاق مع مورد العبوات"></div>
+        <div class="field"><label for="nBody">الملاحظة</label><textarea id="nBody" rows="10" maxlength="20000" placeholder="اكتب هنا…"></textarea></div>
+        <div class="two">
+          <div class="field"><label for="nCat">التصنيف</label><select id="nCat"></select></div>
+          <div class="field"><label for="nScope">تتبع</label><select id="nScope"></select></div>
+        </div>
+        <label class="check"><input type="checkbox" id="nPin"><span>تثبيت في أول القائمة</span></label>
+        <div class="btns">
+          <button type="submit" class="btn primary" id="nSave">حفظ الملاحظة</button>
+          <button type="button" class="btn" id="nCancel">إلغاء</button>
+        </div>
+        <p id="nFormMsg" class="msg" role="status"></p>
+      </form>
+    </section>
+    <section class="card" aria-labelledby="nh2">
+      <div class="add-row">
+        <h2 id="nh2">الملاحظات</h2>
+        <button type="button" class="btn primary" id="nAdd">＋ ملاحظة جديدة</button>
+      </div>
+      <div class="field"><label for="nSearch">بحث في العنوان أو النص</label><input id="nSearch" type="search" autocomplete="off"></div>
+      <div class="tabs" id="nScopeTabs" role="group" aria-label="تصفية حسب المشروع"></div>
+      <div class="tabs" id="nTabs" role="group" aria-label="تصفية حسب التصنيف"></div>
+      <p id="nMsg" class="msg" role="status"></p>
+      <ul class="items" id="nList"></ul>
+      <p class="empty" id="nEmpty" hidden></p>
+    </section>
+  </div>
+
   <!-- ======== الملفات والصور ======== -->
   <div class="view" id="v_files" hidden>
     <section class="card" aria-labelledby="fh1">
@@ -949,13 +992,14 @@ document.documentElement.lang = "ar";
   /* two rows of tabs: pages of the whole organization (shared by every project) and pages of one project */
   var ORG_VIEWS = [["org", "المؤسسة"], ["bundles", "الباقات"], ["customers", "العملاء"], ["contacts", "جهات الاتصال"]];
   if (HOSTED) ORG_VIEWS.push(["files", "الملفات والصور"]);
+  ORG_VIEWS.push(["notes", "الملاحظات"]);
   var PROJ_VIEWS = [["treasury", "الخزينة"], ["purchases", "المشتريات"], ["stock", "المخزن"], ["production", "الإنتاج"], ["waste", "الهالك"], ["sales", "المبيعات"], ["profit", "صافي الربح"]];
   var VIEWS = ORG_VIEWS.concat(PROJ_VIEWS);
   function orgLevel(v) { var w = v || state.view; return ORG_VIEWS.some(function (x) { return x[0] === w; }); }
   var UNITS = ["كجم", "جرام", "لتر", "متر", "قطعة", "علبة", "لوح", "كرتونة"];
   var REASONS = ["تلف أثناء التخزين", "انتهاء صلاحية", "كسر", "عيب تصنيع", "فاقد أثناء التصنيع", "سوء نقل"];
   var now = new Date();
-  var state = { docs: [], loaded: false, mode: "connecting", view: "treasury", filter: "all", confirmId: null, openMat: null, editProd: null, migrate: null, migrating: false, migMsg: "", migDone: 0, importPending: null, importing: false, importMsg: "", importDone: 0, cq: "", ccat: "all", editC: null, fq: "", fcat: "all", openF: null, vEdit: false, pending: null, swh: "all", fromWh: "main", toWh: "main", renWh: null, act: "main", actForm: null, newAct: null, tgen: false, viewTouched: false };
+  var state = { docs: [], loaded: false, mode: "connecting", view: "treasury", filter: "all", confirmId: null, openMat: null, editProd: null, migrate: null, migrating: false, migMsg: "", migDone: 0, importPending: null, importing: false, importMsg: "", importDone: 0, cq: "", ccat: "all", editC: null, fq: "", fcat: "all", openF: null, vEdit: false, pending: null, swh: "all", fromWh: "main", toWh: "main", renWh: null, act: "main", actForm: null, newAct: null, tgen: false, viewTouched: false, nq: "", ncat: "all", nscope: "all", editN: null, nOpen: {}, nBase: "", nWant: "", nCancelAsk: false, minMat: null, minProd: null, prodSkip: {} };
   var draft = [{ mat: "", qty: "" }];
   var col = null, dbRef = null, uidRef = null, downloads = null, confirmTimer = null;
 
@@ -1187,8 +1231,8 @@ document.documentElement.lang = "ar";
   }
 
   /* ---------- cost model ---------- */
-  function prodCost(p) {
-    var lines = (p.recipe || []).map(function (r) {
+  function prodCost(p, skip) {
+    var lines = (p.recipe || []).filter(function (r) { return !(skip && skip[r.mat]); }).map(function (r) {
       var m = matById(r.mat), q = Number(r.qty) || 0;
       return { m: m, qty: q, cost: m ? (Number(m.unitCost) || 0) * q : 0 };
     });
@@ -1197,9 +1241,10 @@ document.documentElement.lang = "ar";
     var dep = (base + waste) * (Number(p.deprPct) || 0) / 100;
     return { lines: lines, base: base, waste: waste, dep: dep, unit: base + waste + dep };
   }
-  function planFor(p, units, wh) {
+  function planFor(p, units, wh, skip) {
     var f = 1 + (Number(p.wastePct) || 0) / 100, agg = {}, order = [];
     (p.recipe || []).forEach(function (r) {
+      if (skip && skip[r.mat]) return;
       if (!(r.mat in agg)) { agg[r.mat] = 0; order.push(r.mat); }
       agg[r.mat] += (Number(r.qty) || 0) * f * units;
     });
@@ -1287,6 +1332,7 @@ document.documentElement.lang = "ar";
     },
     product: function (d) { return remove(d); },
     contact: function (d) { return remove(d); },
+    note: function (d) { return remove(d); },
     seller: async function (d) { await remove(d); return "تم حذف البائع. مبيعاته القديمة بقيت كما هي."; },
     purchase: async function (p) {
       var m = p.matId ? matById(p.matId) : null, note = "";
@@ -1345,7 +1391,7 @@ document.documentElement.lang = "ar";
       await remove(w);
     },
     activity: async function (a) {
-      var inUse = state.docs.filter(function (d) { return d.act === a.id && d.kind !== "contact"; }).length;
+      var inUse = state.docs.filter(function (d) { return d.act === a.id && d.kind !== "contact" && d.kind !== "note"; }).length;
       if (inUse) throw biz("لا يمكن حذف مشروع «" + a.name + "» لأن فيه " + inUse + " سجلًا (خامات أو مشتريات أو مبيعات أو حركات خزينة أو ملفات…). احذف سجلاته أولًا.");
       await remove(a);
       return "تم حذف المشروع.";
@@ -1786,7 +1832,25 @@ document.documentElement.lang = "ar";
   ["purName", "purQty", "purPrice"].forEach(function (id) { $(id).addEventListener("input", syncPur); });
 
   /* ---------- stock view ---------- */
-  function isLow(m) { return Number(m.minQty) > 0 && Number(m.qty) <= Number(m.minQty); }
+  /* the minimum applies to the item's TOTAL in all warehouses (raw material `qty`, finished product `stock`) */
+  function isLow(m) { var mn = Number(m.minQty) || 0; return mn > 0 && (Number(m[stockField(m)]) || 0) <= mn; }
+  function minPanel(it, unitTxt, key) {
+    var inp = numInput(it.minQty || ""), msg = h("p", { class: "msg", role: "status" });
+    var f = h("form", { autocomplete: "off", onsubmit: async function (ev) {
+      ev.preventDefault(); if (debounce(ev)) return;
+      var raw = String(inp.value).trim(), v = raw === "" ? 0 : parseFloat(raw);
+      if (!(v >= 0)) { msg.textContent = "أدخل رقمًا صحيحًا، أو اتركه فارغًا لإلغاء التنبيه."; msg.className = "msg err"; return; }
+      try { await patch(it, { minQty: r3(v) }); state[key] = null; render(); }
+      catch (err) { msg.textContent = errText(err); msg.className = "msg err"; }
+    } },
+      h("h4", { text: "الحد الأدنى لـ «" + it.name + "»" }),
+      field("الحد الأدنى (" + unitTxt + ")", inp),
+      h("p", { class: "hint", text: "لو الكمية الكلية (في كل المخازن) وصلت لهذا الرقم أو أقل، يظهر الصنف في عدّاد المؤسسة وفي المخزن. اتركه فارغًا أو 0 لإلغاء التنبيه." }),
+      h("div", { class: "btns" },
+        h("button", { type: "submit", class: "btn primary", text: "حفظ الحد" }),
+        h("button", { type: "button", class: "btn", text: "إلغاء", onclick: function () { state[key] = null; renderStock(); } })));
+    return h("div", { class: "panel" }, f, msg);
+  }
   function whSelect(val) {
     var sel = h("select", { "aria-label": "المخزن" });
     WHS().forEach(function (w) { sel.appendChild(h("option", { value: w.id, text: w.name })); });
@@ -1817,7 +1881,7 @@ document.documentElement.lang = "ar";
     } },
       h("h4", { text: "تصحيح الجرد" }),
       multi ? field("المخزن", whSel) : null,
-      field("الكمية الفعلية (" + m.unit + ")" + (multi ? " في هذا المخزن" : ""), cQ), field("تكلفة الوحدة (ج.م)", cC), field("حد إعادة الطلب", cM),
+      field("الكمية الفعلية (" + m.unit + ")" + (multi ? " في هذا المخزن" : ""), cQ), field("تكلفة الوحدة (ج.م)", cC), field("الحد الأدنى (للتنبيه)", cM),
       h("button", { type: "submit", class: "btn primary", text: "حفظ التصحيح" }));
     return h("div", { class: "panel" }, fix, msg);
   }
@@ -1837,8 +1901,8 @@ document.documentElement.lang = "ar";
     var val = sumBy(shownMats, function (m) { return qOf(m) * (Number(m.unitCost) || 0); });
     tileTo(t, scoped ? "قيمة الخامات في «" + whName(sw) + "»" : "قيمة الخامات في المخزن", money(val), "");
     tileTo(t, "عدد الأصناف", String(shownMats.length), "");
-    var low = mats.filter(isLow).length;
-    tileTo(t, "تحتاج إعادة شراء", String(low), low ? "neg" : "", low ? "وصلت لحد إعادة الطلب أو أقل" : "لا توجد خامات ناقصة");
+    var low = mats.filter(isLow).length + prods.filter(isLow).length;
+    tileTo(t, "وصلت للحد الأدنى", String(low), low ? "neg" : "", low ? "خامات أو منتجات جاهزة وصلت للحد الأدنى أو أقل" : "لا توجد أصناف ناقصة");
     var ul = $("matList"); ul.textContent = "";
     if (!state.loaded) ul.appendChild(h("li", { class: "empty", text: "جارٍ تحميل المخزن…" }));
     else if (!mats.length) ul.appendChild(h("li", { class: "empty", text: "المخزن فارغ. تُضاف الخامات تلقائيًا عند تسجيل أول شراء من قسم المشتريات." }));
@@ -1848,14 +1912,17 @@ document.documentElement.lang = "ar";
       li.appendChild(h("div", { class: "item-head" },
         h("div", null, h("h3", { text: m.name }), isLow(m) ? h("span", { class: "pill low", text: "قارب على النفاد" }) : null),
         h("div", { class: "btns" },
+          h("button", { type: "button", class: "mini", text: state.minMat === m.id ? "إغلاق" : "الحد الأدنى", onclick: function () { state.minMat = state.minMat === m.id ? null : m.id; renderStock(); } }),
           h("button", { type: "button", class: "mini", text: state.openMat === m.id ? "إغلاق" : "تصحيح الجرد", onclick: function () { state.openMat = state.openMat === m.id ? null : m.id; renderStock(); } }),
           delBtn(m, "mlmsg"))));
       var kv = h("div", { class: "kv" },
         h("span", null, scoped ? "المتاح في هذا المخزن: " : "المتاح: ", h("b", { text: qf(qOf(m)) + " " + m.unit })),
         h("span", null, "تكلفة الوحدة: ", h("b", { text: money(m.unitCost) })),
         h("span", null, "القيمة: ", h("b", { text: money(qOf(m) * (Number(m.unitCost) || 0)) })));
+      if (Number(m.minQty) > 0) kv.appendChild(h("span", null, "الحد الأدنى: ", h("b", { text: qf(m.minQty) + " " + m.unit })));
       li.appendChild(kv);
       if (multi && !scoped) li.appendChild(h("div", { class: "hint", text: "التوزيع: " + (whSummary(m, m.unit) || "لا شيء") }));
+      if (state.minMat === m.id) li.appendChild(minPanel(m, m.unit, "minMat"));
       if (state.openMat === m.id) li.appendChild(matPanel(m));
       ul.appendChild(li);
     });
@@ -1866,11 +1933,18 @@ document.documentElement.lang = "ar";
       var heads = [["المنتج"], [scoped ? "الرصيد في هذا المخزن (قطعة)" : "الرصيد الجاهز (قطعة)", "n"], ["تكلفة القطعة (ج.م)", "n"], ["القيمة (ج.م)", "n"]];
       if (multi && !scoped) heads.push(["التوزيع"]);
       tbl($("finTbl"), heads, shownProds.map(function (p) {
-        var u = prodCost(p).unit, row = [p.name, qf(qOf(p)), fm(u), fm(qOf(p) * u)];
+        var u = prodCost(p).unit, mn = Number(p.minQty) || 0;
+        var nameCell = h("div", { class: "pname" },
+          h("div", null, p.name, isLow(p) ? " " : null, isLow(p) ? h("span", { class: "pill low", text: "قارب على النفاد" }) : null),
+          h("button", { type: "button", class: "mini", text: mn > 0 ? "الحد الأدنى: " + qf(mn) + " ✎" : "حدد الحد الأدنى", onclick: function () { state.minProd = state.minProd === p.id ? null : p.id; renderStock(); } }));
+        var row = [nameCell, qf(qOf(p)), fm(u), fm(qOf(p) * u)];
         if (multi && !scoped) row.push(whSummary(p, "") || "—");
         return row;
       }));
     }
+    var fmn = $("finMin"); fmn.textContent = "";
+    var mp = state.minProd ? prods.filter(function (x) { return x.id === state.minProd; })[0] : null;
+    if (mp) fmn.appendChild(minPanel(mp, "قطعة", "minProd"));
     renderWarehouses();
   }
   function renderWarehouses() {
@@ -2146,15 +2220,41 @@ document.documentElement.lang = "ar";
     }
     function curFrom() { return fromSel ? normWh(fromSel.value) : MAIN; }
     function curTo() { return toSel ? normWh(toSel.value) : MAIN; }
+    /* components the person switched off for THIS batch only (kept in `state` so a refresh of the page data does not lose the choice) */
+    function skipOf() {
+      var sk = state.prodSkip[p.id] || {}, ok = {};
+      (p.recipe || []).forEach(function (r) { if (sk[r.mat]) ok[r.mat] = true; });
+      return ok;
+    }
+    function skipNames(skip) {
+      return Object.keys(skip).map(function (id) { var m = matById(id); return m ? m.name : "خامة محذوفة"; });
+    }
     function refresh() {
       var u = parseFloat(uIn.value);
       out.textContent = "";
       if (!(u > 0)) { go.disabled = true; return; }
-      var plan = planFor(p, u, curFrom());
-      plan.lines.forEach(function (l) {
-        out.appendChild(h("li", { class: l.short ? "neg" : "", text: l.name + ": يحتاج " + qf(l.need) + " " + l.unit + " (المتاح " + qf(l.have) + (fromSel ? " في «" + whName(curFrom()) + "»" : "") + ")" + (l.short ? " · ناقص " + qf(l.need - l.have) : "") }));
+      var skip = skipOf(), full = planFor(p, u, curFrom()), plan = planFor(p, u, curFrom(), skip);
+      var canSkip = full.lines.length > 1, nSkip = full.lines.filter(function (l) { return skip[l.id]; }).length;
+      full.lines.forEach(function (l) {
+        var off = !!skip[l.id];
+        var li2 = h("li", { class: (!off && l.short ? "neg" : "") + (canSkip ? " has-skip" : "") });
+        li2.appendChild(h("span", { text: off ? l.name + ": لن تُخصم من هذه الدفعة (مستبعدة)" : l.name + ": يحتاج " + qf(l.need) + " " + l.unit + " (المتاح " + qf(l.have) + (fromSel ? " في «" + whName(curFrom()) + "»" : "") + ")" + (l.short ? " · ناقص " + qf(l.need - l.have) : "") }));
+        if (canSkip) {
+          var cb = h("input", { type: "checkbox", "aria-label": "استبعاد " + l.name + " من هذه الدفعة" });
+          cb.checked = off;
+          cb.addEventListener("change", function () {
+            var sk = state.prodSkip[p.id] || (state.prodSkip[p.id] = {});
+            if (cb.checked) sk[l.id] = true; else delete sk[l.id];
+            refresh();
+          });
+          li2.appendChild(h("label", { class: "chk skip" }, cb, h("span", { text: "استبعاد" })));
+        }
+        out.appendChild(li2);
       });
-      out.appendChild(h("li", { text: "تكلفة الدفعة: " + money(c.unit * u) }));
+      var cs = nSkip ? prodCost(p, skip) : c;
+      out.appendChild(h("li", { text: "تكلفة الدفعة: " + money(cs.unit * u) + (nSkip ? " (بدون المكوّن المستبعد)" : "") }));
+      if (nSkip) out.appendChild(h("li", { class: "hint", text: "الوصفة نفسها لم تتغير. وعند بيع هذه القطع تُحسب تكلفتها من الوصفة كما هي." }));
+      if (canSkip && !plan.lines.length) out.appendChild(h("li", { class: "neg", text: "اترك مكوّنًا واحدًا على الأقل في الدفعة." }));
       go.disabled = plan.short || !plan.lines.length;
     }
     uIn.addEventListener("input", refresh);
@@ -2164,9 +2264,10 @@ document.documentElement.lang = "ar";
       producing = true; go.disabled = true;
       say("plmsg", "جارٍ التصنيع وخصم الخامات… لا تغلق الصفحة.", false);
       try {
-        var f0 = curFrom(), t0 = curTo();
-        await produce(p, u, f0, t0);
-        say("plmsg", "تم إنتاج " + qf(u) + " قطعة من «" + p.name + "»: خُصمت الخامات من " + (fromSel ? "«" + whName(f0) + "»" : "المخزن") + " وأُضيفت القطع " + (toSel ? "إلى «" + whName(t0) + "»." : "لمخزون المنتجات الجاهزة."), false);
+        var f0 = curFrom(), t0 = curTo(), sk0 = skipOf(), sn0 = skipNames(sk0);
+        await produce(p, u, f0, t0, sk0);
+        delete state.prodSkip[p.id];
+        say("plmsg", "تم إنتاج " + qf(u) + " قطعة من «" + p.name + "»: خُصمت الخامات من " + (fromSel ? "«" + whName(f0) + "»" : "المخزن") + " وأُضيفت القطع " + (toSel ? "إلى «" + whName(t0) + "»." : "لمخزون المنتجات الجاهزة.") + (sn0.length ? " ولم تُخصم: " + sn0.join("، ") + " (مستبعدة من هذه الدفعة)." : ""), false);
       }
       catch (err) { say("plmsg", errText(err), true); }
       producing = false;
@@ -2190,16 +2291,18 @@ document.documentElement.lang = "ar";
         h("strong", { text: dateLabel(b.date) + " · " + (b.productName || "منتج") + " × " + qf(b.units) }),
         h("span", { class: "hint", text: "التكلفة الكلية " + money(b.totalCost) + " (" + money(b.unitCost) + " للقطعة)" }),
         h("span", { class: "hint", text: "المسحوب: " + (b.used || []).map(function (u) { return u.name + " " + qf(u.qty) + " " + u.unit; }).join("، ") }),
+        b.skipped && b.skipped.length ? h("span", { class: "hint", text: "مستبعد من هذه الدفعة (لم يُخصم): " + b.skipped.map(function (x) { return x.name; }).join("، ") }) : null,
         multiWh() && (b.from || b.to) ? h("span", { class: "hint", text: "من «" + whName(normWh(b.from)) + "» إلى «" + whName(normWh(b.to)) + "»" }) : null,
         h("div", { class: "cell-acts" }, delBtn(b, "histMsg"))));
     });
     if (!document.activeElement || !$("pform").contains(document.activeElement)) renderRecipe();
   }
-  async function produce(p, units, from, to) {
+  async function produce(p, units, from, to, skip) {
     from = normWh(from); to = normWh(to);
-    var plan = planFor(p, units, from);
+    var plan = planFor(p, units, from, skip);
+    if (!plan.lines.length) throw biz("لا يمكن استبعاد كل المكوّنات. اترك مكوّنًا واحدًا على الأقل.");
     if (plan.short) throw biz("الخامات في " + (multiWh() ? "«" + whName(from) + "»" : "المخزن") + " لا تكفي لهذه الكمية.");
-    var c = prodCost(p);
+    var c = prodCost(p, skip);
     for (var i = 0; i < plan.lines.length; i++) {
       var l = plan.lines[i];
       await patch(l.m, addAt(l.m, from, -l.need));
@@ -2209,6 +2312,8 @@ document.documentElement.lang = "ar";
       used: plan.lines.map(function (l) { return { matId: l.id, name: l.name, unit: l.unit, qty: l.need }; }) };
     if (from !== MAIN) rec.from = from;
     if (to !== MAIN) rec.to = to;
+    var skd = (p.recipe || []).filter(function (r) { return skip && skip[r.mat]; }).map(function (r) { var m = matById(r.mat); return { matId: r.mat, name: m ? m.name : "خامة محذوفة" }; });
+    if (skd.length) rec.skipped = skd;
     await create(rec);
   }
   function loadEdit(p) {
@@ -3990,6 +4095,14 @@ document.documentElement.lang = "ar";
         ["مصروفات وهالك" + (P.giftCost > 0 ? " وهدايا" : ""), money(P.opexTotal + P.wasteLoss + P.giftCost), "sub"],
         ["صافي الربح", signed(P.net) + " ج.م", "total"]
       ].concat(P.dueTotal > 0 ? [["آجل لم يُحصَّل", money(P.dueTotal), "sub"]] : []));
+      var stockItems = KA("material").concat(KA("product")).filter(function (d) { return actOf(d) === a.id; });
+      var lows = stockItems.filter(isLow);
+      if (lows.length) {
+        c.appendChild(h("div", { class: "lowline" },
+          h("span", { class: "pill low", text: lows.length + (lows.length === 1 ? " صنف وصل" : " أصناف وصلت") + " للحد الأدنى" }),
+          h("span", { class: "hint", text: lows.slice(0, 4).map(function (d) { return d.name; }).join("، ") + (lows.length > 4 ? "…" : "") }),
+          h("button", { type: "button", class: "mini", text: "عرض المخزن", onclick: function () { switchAct(a.id); state.view = "stock"; render(); } })));
+      } else c.appendChild(h("p", { class: "hint", text: stockItems.some(function (d) { return Number(d.minQty) > 0; }) ? "كل الأصناف فوق الحد الأدنى." : "لم تحدد حدًا أدنى لأي صنف بعد (من صفحة المخزن)." }));
       list.appendChild(c);
     });
     var offOn = !rangeBad() && hasOff("all");
@@ -4159,6 +4272,132 @@ document.documentElement.lang = "ar";
       say("cMsg", editing ? "تم حفظ التعديل." : "تمت إضافة جهة الاتصال.", false);
     } catch (err) { say("cFormMsg", errText(err), true); }
   });
+
+  /* ---------- notes: a title and plain text kept in the shared database (general, or tied to a project) ----------
+     Saved only with the save button. Until then what is typed also lives in this phone's storage as a draft,
+     so closing the app by mistake does not lose it; the draft is offered back next time. */
+  var NCATS = ["تذكيرات", "أفكار", "عمال", "عملاء", "أخرى"], NDRAFT = "qt_ndraft", cancelTimer = null;
+  NCATS.forEach(function (c) { $("nCat").appendChild(h("option", { value: c, text: c })); });
+  function NOTES() {
+    return KA("note").sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0); });
+  }
+  function nCat(d) { return NCATS.indexOf(d.cat) >= 0 ? d.cat : "أخرى"; }
+  function nScopeOf(d) { var sc = d.act === "shared" ? "shared" : actOf(d); return sc === "shared" || actById(sc) ? sc : "shared"; }
+  function nScopeName(d) { var sc = nScopeOf(d); return sc === "shared" ? "عام" : actName(sc); }
+  function isoOfMs(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function fillScopeOnce(sel) {
+    var sig = ACTS().map(function (a) { return a.id + "|" + a.name; }).join("\n");
+    if (sel.dataset.sig !== sig) { fillScope(sel); sel.dataset.sig = sig; }
+    if (state.nWant && (state.nWant === "shared" || actById(state.nWant))) { sel.value = state.nWant; state.nWant = ""; }
+  }
+  function noteFormVals() {
+    return { id: state.editN || "", title: $("nTitle").value, body: $("nBody").value, cat: $("nCat").value, scope: $("nScope").value, pin: $("nPin").checked };
+  }
+  function noteMark() { state.nBase = JSON.stringify(noteFormVals()); }
+  function noteDirty() { return !$("nFormCard").hidden && JSON.stringify(noteFormVals()) !== state.nBase; }
+  function saveNoteDraft() {
+    try { if (noteDirty()) localStorage.setItem(NDRAFT, JSON.stringify(noteFormVals())); else localStorage.removeItem(NDRAFT); } catch (e) { /* storage blocked */ }
+  }
+  function clearNoteDraft() { try { localStorage.removeItem(NDRAFT); } catch (e) { /* storage blocked */ } }
+  function showNoteForm(show) { $("nFormCard").hidden = !show; $("nAdd").hidden = show; }
+  function resetCancelBtn() { state.nCancelAsk = false; clearTimeout(cancelTimer); $("nCancel").textContent = "إلغاء"; }
+  function resetNoteForm() {
+    $("nTitle").value = ""; $("nBody").value = ""; $("nCat").value = NCATS[NCATS.length - 1]; $("nPin").checked = false;
+    state.editN = null; state.nWant = ""; fillScopeOnce($("nScope")); $("nScope").value = "shared";
+    $("nSave").textContent = "حفظ الملاحظة"; $("nFormTitle").textContent = "ملاحظة جديدة"; say("nFormMsg", "", false);
+    resetCancelBtn(); noteMark();
+  }
+  function editNote(d) {
+    resetNoteForm(); state.editN = d.id;
+    $("nTitle").value = d.title || ""; $("nBody").value = d.body || ""; $("nCat").value = nCat(d); $("nPin").checked = !!d.pinned;
+    fillScopeOnce($("nScope")); $("nScope").value = nScopeOf(d);
+    $("nSave").textContent = "حفظ التعديل"; $("nFormTitle").textContent = "تعديل الملاحظة";
+    noteMark(); say("nMsg", "", false); showNoteForm(true);
+    $("nFormCard").scrollIntoView({ block: "start" }); $("nTitle").focus();
+  }
+  function noteItem(d) {
+    var li = h("li", { class: "item note" + (d.pinned ? " pinned" : "") }), body = String(d.body || "");
+    var open = !!state.nOpen[d.id], long = body.length > 220 || body.split("\n").length > 5;
+    li.appendChild(h("div", { class: "item-head" }, h("h3", { text: d.title || "بدون عنوان" }),
+      h("span", null, d.pinned ? h("span", { class: "pill low", text: "مثبّتة" }) : null, " ", h("span", { class: "tag", text: nCat(d) }), " ", h("span", { class: "tag", text: nScopeName(d) }))));
+    li.appendChild(h("p", { class: "meta", text: dateLabel(d.date) + (d.updatedAt && isoOfMs(d.updatedAt) !== d.date ? " · عُدّلت " + dateLabel(isoOfMs(d.updatedAt)) : "") }));
+    if (body) li.appendChild(h("p", { class: "nbody" + (long && !open ? " clamp" : ""), text: body }));
+    var acts = h("div", { class: "btns" });
+    if (long) acts.appendChild(h("button", { type: "button", class: "mini", text: open ? "طي" : "عرض كامل", onclick: function () { state.nOpen[d.id] = !open; renderNotes(); } }));
+    acts.appendChild(h("button", { type: "button", class: "mini", text: "تعديل", onclick: function () { editNote(d); } }));
+    acts.appendChild(h("button", { type: "button", class: "mini", text: d.pinned ? "إلغاء التثبيت" : "تثبيت", onclick: async function () {
+      try { await patch(d, { pinned: !d.pinned }); } catch (err) { say("nMsg", errText(err), true); }
+    } }));
+    acts.appendChild(delBtn(d, "nMsg"));
+    li.appendChild(acts);
+    return li;
+  }
+  function renderNotes() {
+    var every = NOTES(), ns = state.nscope;
+    if (ns !== "all" && ns !== "shared" && !actById(ns)) ns = state.nscope = "all";
+    fillScopeOnce($("nScope"));
+    var stabs = $("nScopeTabs"); stabs.textContent = "";
+    [["all", "كل الملاحظات"], ["shared", "عام"]].concat(ACTS().map(function (a) { return [a.id, a.name]; })).forEach(function (x) {
+      var n = x[0] === "all" ? every.length : every.filter(function (d) { return nScopeOf(d) === x[0]; }).length;
+      stabs.appendChild(h("button", { type: "button", class: "tab", "aria-pressed": String(ns === x[0]), text: x[1] + " (" + n + ")", onclick: function () { state.nscope = x[0]; renderNotes(); } }));
+    });
+    var all = ns === "all" ? every : every.filter(function (d) { return nScopeOf(d) === ns; });
+    var tabs = $("nTabs"); tabs.textContent = "";
+    [["all", "الكل"]].concat(NCATS.map(function (x) { return [x, x]; })).forEach(function (x) {
+      var n = x[0] === "all" ? all.length : all.filter(function (d) { return nCat(d) === x[0]; }).length;
+      tabs.appendChild(h("button", { type: "button", class: "tab", "aria-pressed": String(state.ncat === x[0]), text: x[1] + " (" + n + ")", onclick: function () { state.ncat = x[0]; renderNotes(); } }));
+    });
+    var q = sn(state.nq);
+    var list = all.filter(function (d) { return (state.ncat === "all" || nCat(d) === state.ncat) && (!q || sn([d.title, d.body, nCat(d)].join(" ")).indexOf(q) >= 0); });
+    var ul = $("nList"); ul.textContent = "";
+    list.forEach(function (d) { ul.appendChild(noteItem(d)); });
+    var em = $("nEmpty");
+    em.hidden = !state.loaded || list.length > 0;
+    em.textContent = all.length ? "لا توجد نتائج مطابقة." : (every.length ? "لا توجد ملاحظات في هذا القسم." : "لا توجد ملاحظات بعد. اضغط «＋ ملاحظة جديدة» لكتابة أول ملاحظة.");
+  }
+  $("nAdd").addEventListener("click", function () { resetNoteForm(); say("nMsg", "", false); showNoteForm(true); $("nTitle").focus(); });
+  $("nCancel").addEventListener("click", function () {
+    if (noteDirty() && !state.nCancelAsk) {
+      state.nCancelAsk = true; $("nCancel").textContent = "اضغط مرة أخرى لتجاهل ما كتبته";
+      clearTimeout(cancelTimer); cancelTimer = setTimeout(resetCancelBtn, 4000);
+      return;
+    }
+    resetNoteForm(); showNoteForm(false); clearNoteDraft();
+  });
+  $("nSearch").addEventListener("input", function () { state.nq = $("nSearch").value; renderNotes(); });
+  ["nTitle", "nBody", "nCat", "nScope", "nPin"].forEach(function (id) { $(id).addEventListener(id === "nTitle" || id === "nBody" ? "input" : "change", saveNoteDraft); });
+  window.addEventListener("beforeunload", function (e) { if (noteDirty()) { e.preventDefault(); e.returnValue = ""; } });
+  $("nForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault(); if (debounce(ev)) return;
+    var title = $("nTitle").value.trim(), body = $("nBody").value.replace(/\s+$/, "");
+    if (!title && !body.trim()) { say("nFormMsg", "اكتب عنوانًا أو نصًا للملاحظة.", true); $("nTitle").focus(); return; }
+    if (!title) title = body.trim().split("\n")[0].slice(0, 60);
+    var data = { title: title, body: body, cat: $("nCat").value, act: $("nScope").value || "shared", pinned: $("nPin").checked, updatedAt: Date.now() };
+    var editing = state.editN;
+    $("nSave").disabled = true;
+    try {
+      if (editing) {
+        var cur = KA("note").filter(function (d) { return d.id === editing; })[0];
+        if (!cur) throw biz("هذه الملاحظة لم تعد موجودة (حُذفت). انسخ نصها واحفظها كملاحظة جديدة.");
+        await patch(cur, data);
+      } else await create(Object.assign({ kind: "note", date: todayISO() }, data));
+      resetNoteForm(); showNoteForm(false); clearNoteDraft();
+      say("nMsg", editing ? "تم حفظ التعديل." : "تمت إضافة الملاحظة.", false);
+    } catch (err) { say("nFormMsg", errText(err), true); }
+    $("nSave").disabled = false;
+  });
+  (function restoreNoteDraft() {
+    var v = null;
+    try { v = JSON.parse(localStorage.getItem(NDRAFT) || "null"); } catch (e) { v = null; }
+    if (!v || !(String(v.title || "").trim() || String(v.body || "").trim())) return;
+    resetNoteForm();
+    state.editN = v.id || null; state.nWant = v.scope || "";
+    $("nTitle").value = v.title || ""; $("nBody").value = v.body || ""; $("nPin").checked = !!v.pin;
+    if (NCATS.indexOf(v.cat) >= 0) $("nCat").value = v.cat;
+    if (state.editN) { $("nSave").textContent = "حفظ التعديل"; $("nFormTitle").textContent = "تعديل الملاحظة"; }
+    showNoteForm(true);
+    say("nFormMsg", "استرجعت لك مسودة لم تُحفظ من آخر مرة. اضغط «حفظ» أو «إلغاء».", false);
+  })();
 
   /* ---------- files & photos (stored compressed in the shared database) ---------- */
   var FCATS = ["فواتير", "إيصالات", "عقود", "هويات وأوراق رسمية", "صور المنتج", "أخرى"];
@@ -4379,7 +4618,7 @@ document.documentElement.lang = "ar";
     function fill(nav, list) {
       nav.textContent = "";
       list.forEach(function (v) {
-        var b = h("button", { type: "button", text: v[1] + (v[0] === "customers" ? dueBadge() : ""), onclick: function () { state.view = v[0]; state.viewTouched = true; say("actMsg", "", false); render(); } });
+        var b = h("button", { type: "button", text: v[1] + (v[0] === "customers" ? dueBadge() : "") + (v[0] === "notes" && noteDirty() ? " ●" : ""), onclick: function () { state.view = v[0]; state.viewTouched = true; say("actMsg", "", false); render(); } });
         if (state.view === v[0]) b.setAttribute("aria-current", "page");
         nav.appendChild(b);
       });
@@ -4599,6 +4838,7 @@ document.documentElement.lang = "ar";
     else if (state.view === "customers") renderCustomers();
     else if (state.view === "contacts") renderContacts();
     else if (state.view === "files") renderFiles();
+    else if (state.view === "notes") renderNotes();
     else if (state.view === "org") renderOrg();
     else renderSales();
   }
