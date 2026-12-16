@@ -231,6 +231,9 @@ td.n.strong { font-weight: 700; }
 .cost .l span:first-child { overflow-wrap: anywhere; min-width: 0; }
 .cost .l span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cost .l.sub { color: var(--muted); }
+.cost .l.mrg { font-weight: 700; font-size: 17px; }
+#saleProfit:not([hidden]), #bProfit:not([hidden]) { margin-block: 10px; padding: 10px 12px; border: 1.5px solid var(--accent); border-radius: 10px; background: var(--accent-soft); }
+.cost .pftitle { font-weight: 700; color: var(--accent); margin-bottom: 2px; }
 .cost .l.total { border-block-start: 1.5px solid var(--fg); padding-top: 6px; margin-top: 4px; font-weight: 700; font-size: 17px; }
 .recipe { display: flex; flex-direction: column; gap: 10px; }
 .recipe-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; gap: 8px; align-items: end; }
@@ -614,6 +617,7 @@ header.top .mini { margin-inline-start: auto; }
             <select id="saleGift"><option value="">— اختر —</option><option value="no">لا توجد هدية</option><option value="yes">نعم، توجد هدية</option></select>
           </div>
           <div id="saleGiftBox" hidden></div>
+          <div class="cost" id="saleProfit" hidden aria-live="polite"></div>
           <div class="field"><span class="lab" id="payLab">طريقة الدفع</span>
             <div class="seg three" role="radiogroup" aria-labelledby="payLab">
               <label><input type="radio" name="spay" value="cash" checked><span>كاش</span></label>
@@ -705,6 +709,7 @@ header.top .mini { margin-inline-start: auto; }
         </div>
         <div class="field" id="bGiftActF" hidden><label for="bGiftAct">تكلفة الهدية تُحسب على أي مشروع؟</label><select id="bGiftAct"></select></div>
         <div id="bGiftBox" hidden></div>
+        <div class="cost" id="bProfit" hidden aria-live="polite"></div>
         <div class="field"><span class="lab" id="bPayLab">طريقة الدفع</span>
           <div class="seg three" role="radiogroup" aria-labelledby="bPayLab">
             <label><input type="radio" name="bpay" value="cash" checked><span>كاش</span></label>
@@ -2569,6 +2574,61 @@ document.documentElement.lang = "ar";
     $("saleAddLine").textContent = state.sx.length ? "＋ إضافة منتج آخر" : "＋ إضافة منتج آخر لنفس البيعة";
   }
   $("saleAddLine").addEventListener("click", function () { state.sx.push({ pid: "", qty: "1", price: "", wh: "" }); drawSaleExtra(); syncSale(); });
+  /* ---------- profit margin while typing (display only) ---------- */
+  function pctOf(part, whole) { return whole > 0 ? (part < 0 ? "−" : "") + Math.abs(part / whole * 100).toFixed(1) + "%" : "—"; }
+  /* the text added beside the piece cost: margin of one piece at the typed price */
+  function pieceMargin(price, cost) {
+    if (!(price > 0)) return "";
+    if (!(cost > 0)) return " · لا توجد تكلفة مسجّلة لهذا المنتج فلا يظهر هامش الربح";
+    var v = r2(price - cost);
+    return " · هامش الربح للقطعة " + signed(v) + " ج.م (" + pctOf(v, price) + ")";
+  }
+  /* cost of the gifts being typed (0 unless «نعم، توجد هدية» is chosen) */
+  function giftCostSum(key) {
+    if (giftEls(key).sel.value !== "yes") return 0;
+    return r2(sumBy(GIFT[key].list, function (L) { var I = giftInfo(L); return I.it ? I.cost : 0; }));
+  }
+  /* fills a profit box. rev = what the sale really brings in (after discount / commission); lines = [{name, q, cost}] (cost per piece) */
+  function drawProfit(box, rev, revLabel, lines, gc) {
+    box.textContent = "";
+    box.appendChild(h("div", { class: "pftitle", text: "ربح هذه العملية (تقدير قبل التسجيل)" }));
+    var noCost = lines.filter(function (l) { return !(l.cost > 0); });
+    if (noCost.length) {
+      box.appendChild(h("div", { class: "hint", text: "لا يمكن حساب هامش الربح الإجمالي: «" + noCost.map(function (l) { return l.name; }).join("» و«") + "» ليس له تكلفة مسجّلة (غير داخل في الإنتاج)." }));
+      box.hidden = false; return;
+    }
+    var cost = r2(sumBy(lines, function (l) { return l.cost * l.q; })), profit = r2(rev - cost - gc);
+    box.appendChild(costLine(revLabel, fm(rev), "sub"));
+    box.appendChild(costLine("تكلفة المنتجات", "−" + fm(cost), "sub"));
+    if (gc > 0) box.appendChild(costLine("تكلفة الهدايا", "−" + fm(gc), "sub"));
+    var row = costLine((profit < 0 ? "الخسارة الإجمالية" : "الربح الإجمالي") + (gc > 0 ? " بعد الهدايا" : ""), signed(profit) + " ج.م", "total");
+    row.lastChild.className = profit < 0 ? "neg" : "pos";
+    box.appendChild(row);
+    var mrow = costLine("هامش الربح الإجمالي", pctOf(profit, rev), "mrg");
+    mrow.lastChild.className = profit < 0 ? "neg" : "pos";
+    box.appendChild(mrow);
+    box.hidden = false;
+  }
+  function syncSaleProfit() {
+    var box = $("saleProfit"); box.hidden = true; box.textContent = "";
+    var p = prodByName($("saleProduct").value), q = parseFloat($("saleQty").value) || 0, pr = parseFloat($("salePrice").value) || 0;
+    var ex = sxRows(), lines = [];
+    if (pr * q > 0) lines.push({ name: p ? p.name : ($("saleProduct").value.trim() || "المنتج الأول"), q: q, cost: p ? prodCost(p).unit : 0 });
+    ex.forEach(function (I) { if (I.p && I.list > 0) lines.push({ name: I.p.name, q: I.q, cost: prodCost(I.p).unit }); });
+    if (!lines.length) return;
+    var gross = r2(pr * q + sumBy(ex, function (I) { return I.p ? I.list : 0; })), d = saleDiscount(gross);
+    if (d.type === "seller" && d.err) return;
+    var gc = giftCostSum("sale"), net = saleNet(gross, d);
+    if (lines.length === 1 && gc === 0 && !(d.amount > 0) && !(d.comm > 0)) return;   /* plain one-product sale: the margin is already beside the cost */
+    drawProfit(box, net, d.type === "seller" ? "نصيبك بعد الخصم والعمولة" : "إجمالي البيع" + (d.amount > 0 ? " بعد الخصم" : ""), lines, gc);
+  }
+  function syncBundleProfit() {
+    var box = $("bProfit"); box.hidden = true; box.textContent = "";
+    var c = bCalc(), lines = [];
+    c.infos.forEach(function (I) { if (I.p && I.list > 0) lines.push({ name: I.p.name, q: I.q, cost: I.cost }); });
+    if (lines.length < 2 || !(c.T > 0) || c.err) return;
+    drawProfit(box, c.T, "إجمالي الباقة", lines, giftCostSum("bund"));
+  }
   function syncSale() {
     var name = $("saleProduct").value, p = prodByName(name);
     var pr = parseFloat($("salePrice").value) || 0, q = parseFloat($("saleQty").value) || 0;
@@ -2599,12 +2659,13 @@ document.documentElement.lang = "ar";
       br.hidden = false;
     } else br.hidden = true;
     var wh = salePicked();
-    $("saleHint").textContent = p ? "المتاح من المنتج الجاهز: " + qf(p.stock || 0) + " قطعة" + (multiWh() ? (wh ? " (في «" + whName(wh) + "»: " + qf(whQty(p, wh)) + ")" : " —" + otherWhText(p, "")) : "") + " · تكلفة القطعة " + money(prodCost(p).unit) : "";
+    $("saleHint").textContent = p ? "المتاح من المنتج الجاهز: " + qf(p.stock || 0) + " قطعة" + (multiWh() ? (wh ? " (في «" + whName(wh) + "»: " + qf(whQty(p, wh)) + ")" : " —" + otherWhText(p, "")) : "") + " · تكلفة القطعة " + money(prodCost(p).unit) + pieceMargin(pr, prodCost(p).unit) : "";
     state.sx.forEach(function (L, i) {
       if (!L.hint) return;
       var I = ex[i];
-      L.hint.textContent = !I.p ? "" : (I.multi ? (I.wh ? "المتاح في «" + whName(I.wh) + "»: " + qf(I.have) + " قطعة (الكلي " + qf(Number(I.p.stock) || 0) + ")" : "اختر المخزن لتعرف المتاح (الكلي " + qf(Number(I.p.stock) || 0) + " قطعة)") : "المتاح " + qf(Number(I.p.stock) || 0) + " قطعة") + " · تكلفة القطعة " + money(prodCost(I.p).unit);
+      L.hint.textContent = !I.p ? "" : (I.multi ? (I.wh ? "المتاح في «" + whName(I.wh) + "»: " + qf(I.have) + " قطعة (الكلي " + qf(Number(I.p.stock) || 0) + ")" : "اختر المخزن لتعرف المتاح (الكلي " + qf(Number(I.p.stock) || 0) + " قطعة)") : "المتاح " + qf(Number(I.p.stock) || 0) + " قطعة") + " · تكلفة القطعة " + money(prodCost(I.p).unit) + pieceMargin(I.hasPrice ? I.price : 0, prodCost(I.p).unit);
     });
+    syncSaleProfit();
     $("saleExtraHint").hidden = !multi;
     var wl = document.querySelector('label[for="saleWh"]'); if (wl) wl.textContent = multi ? "المنتج الأول يُسحب من مخزن" : "تُسحب القطع من مخزن";
     syncSaleFrom();
@@ -2660,6 +2721,7 @@ document.documentElement.lang = "ar";
     PRODS().forEach(function (p) { dl.appendChild(h("option", { value: p.name, "data-sub": Number(p.sellPrice) > 0 ? fm(p.sellPrice) + " ج.م" : "" })); });
     syncSaleFrom();
     giftSync();
+    syncSaleProfit();
     syncSellerUi();
     fillCustNames(); refreshHints();
     renderDues();
@@ -3087,6 +3149,7 @@ document.documentElement.lang = "ar";
     var G = GIFT[key], total = 0;
     G.list.forEach(function (L) { if (!L.hint) return; var I = giftInfo(L); L.hint.textContent = giftHintText(I); if (I.it) total += I.cost; });
     if (G.sum) { G.sum.textContent = ""; if (total > 0) G.sum.appendChild(costLine("تكلفة الهدايا (تُخصم من ربح هذا البيع)", fm(r2(total)), "total")); }
+    if (key === "sale") syncSaleProfit(); else syncBundleProfit();
   }
   function drawGift(key) {
     var G = GIFT[key], els = giftEls(key), on = els.sel.value === "yes", box = els.box;
@@ -3471,7 +3534,7 @@ document.documentElement.lang = "ar";
     br.textContent = ""; pb.textContent = "";
     c.infos.forEach(function (I, i) {
       var L = state.bl[i]; if (!L.hint) return;
-      L.hint.textContent = !I.p ? "" : "سعر البيع المسجل " + fm(I.price) + " ج.م · " + (I.multi ? (I.wh ? "المتاح في «" + I.whLabel + "»: " + qf(I.have) + " قطعة (الكلي " + qf(I.total) + ")" : "اختر المخزن لتعرف المتاح (الكلي " + qf(I.total) + " قطعة)") : "المتاح " + qf(I.total) + " قطعة");
+      L.hint.textContent = !I.p ? "" : "سعر البيع المسجل " + fm(I.price) + " ج.م · " + (I.multi ? (I.wh ? "المتاح في «" + I.whLabel + "»: " + qf(I.have) + " قطعة (الكلي " + qf(I.total) + ")" : "اختر المخزن لتعرف المتاح (الكلي " + qf(I.total) + " قطعة)") : "المتاح " + qf(I.total) + " قطعة") + " · تكلفة القطعة " + money(I.cost) + pieceMargin(I.price, I.cost);
     });
     var shown = c.infos.map(function (I, i) { return i; }).filter(function (i) { return c.infos[i].p && c.infos[i].list > 0; });
     shown.forEach(function (i) {
@@ -3498,6 +3561,7 @@ document.documentElement.lang = "ar";
       }
     }
     drawBearer();
+    syncBundleProfit();
   }
   function savedBundles() { return K("bundle").sort(byName); }
   function bundleItemsText(b) {
