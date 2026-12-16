@@ -142,11 +142,15 @@ input[readonly] { background: var(--accent-soft); font-weight: 600; }
 .item.note.pinned { border-inline-start: 4px solid var(--warn); padding-inline-start: 12px; }
 .pname { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .lowline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-#sellerBox, #stBody { display: flex; flex-direction: column; gap: 14px; }
+#sellerBox, #stBody, #mcBody { display: flex; flex-direction: column; gap: 14px; }
 .chk { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
 .chk input { width: 22px; height: 22px; accent-color: var(--accent); }
 .chk.off { color: var(--muted); cursor: default; }
 .comm { display: grid; gap: 4px; margin-block-start: 4px; }
+#saleTbl tr.codesale td { background: var(--accent-soft); }
+#saleTbl tr.codesale td:first-child { box-shadow: inset -4px 0 0 var(--accent); }
+.tag.code { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btn.wa { text-decoration: none; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 .msgbox { display: grid; gap: 10px; margin-block-start: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .msgbox textarea { font-family: inherit; font-size: 15px; direction: rtl; line-height: 1.7; }
 #seTbl, #stTbl, #bSavedTbl, #bSoldTbl { min-width: 0; }
@@ -597,12 +601,12 @@ header.top .mini { margin-inline-start: auto; }
               <label><input type="radio" name="sdisc" value="none" checked><span>بدون خصم</span></label>
               <label><input type="radio" name="sdisc" value="amount"><span>مبلغ (ج.م)</span></label>
               <label><input type="radio" name="sdisc" value="percent"><span>نسبة (%)</span></label>
-              <label id="sdiscSellerLab" hidden><input type="radio" name="sdisc" value="seller"><span>كود بائع</span></label>
+              <label id="sdiscSellerLab" hidden><input type="radio" name="sdisc" value="seller"><span>كود مسوّق</span></label>
             </div>
           </div>
           <div class="field" id="discField" hidden><label for="saleDisc" id="saleDiscLab">قيمة الخصم (ج.م)</label><input id="saleDisc" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
           <div id="sellerBox" hidden>
-            <div class="field"><label for="saleSeller">كود البائع</label><select id="saleSeller"></select></div>
+            <div class="field"><label for="saleSeller">كود المسوّق</label><select id="saleSeller"></select></div>
           </div>
           <div class="cost" id="saleBreak" hidden aria-live="polite"></div>
           <div class="field"><label for="saleTotal" id="saleTotalLab">الإجمالي بعد الخصم (ج.م)</label><input id="saleTotal" type="text" readonly tabindex="-1"></div>
@@ -652,47 +656,6 @@ header.top .mini { margin-inline-start: auto; }
         <p id="colMsg" class="msg" role="status"></p>
         <div class="tbl-wrap"><table id="dueTbl"></table></div>
         <p class="empty" id="dueEmpty" hidden>لا توجد مبالغ آجلة. اختر «آجل» أو «جزء وجزء» عند تسجيل بيع.</p>
-      </section>
-      <section class="card" aria-labelledby="se1">
-        <h2 id="se1">بائعون بالعمولة (أكواد الخصم)</h2>
-        <p class="hint">سجّل هنا من يبيع لك بعمولة: اسمه وكوده ونسبة خصم العميل ونصيبه. عند البيع اختر «كود بائع» فيُسجَّل لك الباقي فقط، ويُحفظ نصيب البائع لتراجعه معه. تعديل النسب لا يغيّر المبيعات القديمة.</p>
-        <div><button type="button" class="btn primary" id="seAdd">＋ بائع جديد</button></div>
-        <form id="seForm" autocomplete="off" novalidate hidden>
-          <div class="two">
-            <div class="field"><label for="seName">اسم البائع</label><input id="seName" type="text" maxlength="60"></div>
-            <div class="field"><label for="seCode">الكود</label><input id="seCode" type="text" maxlength="20" dir="ltr" placeholder="مثال: Ali10"></div>
-          </div>
-          <div class="two">
-            <div class="field"><label for="seDisc">خصم العميل (%)</label><input id="seDisc" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="0"></div>
-            <div class="field"><label for="seShare">نصيب البائع (%)</label><input id="seShare" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="0"></div>
-          </div>
-          <div class="btns">
-            <button type="submit" class="btn primary" id="seSave">حفظ البائع</button>
-            <button type="button" class="btn" id="seCancel">إلغاء</button>
-          </div>
-          <p id="seFormMsg" class="msg" role="status"></p>
-        </form>
-        <p id="seMsg" class="msg" role="status"></p>
-        <div class="tbl-wrap"><table id="seTbl"></table></div>
-        <p class="empty" id="seEmpty" hidden>لا يوجد بائعون بالعمولة في هذا المشروع بعد. اضغط «＋ بائع جديد».</p>
-      </section>
-      <section class="card" aria-labelledby="st1">
-        <h2 id="st1">كشف حساب بائع</h2>
-        <p class="empty" id="stEmpty0" hidden>سجّل بائعًا بالعمولة أولًا ليظهر كشف حسابه هنا.</p>
-        <div id="stBody" hidden>
-          <div class="field"><label for="stSeller">البائع</label><select id="stSeller"></select></div>
-          <div class="field"><label for="stPeriod">الفترة</label><select id="stPeriod"></select></div>
-          <div class="two" id="stRange" hidden>
-            <div class="field"><label for="stFrom">من</label><input id="stFrom" type="date"></div>
-            <div class="field"><label for="stTo">إلى</label><input id="stTo" type="date"></div>
-          </div>
-          <p class="msg" id="stRangeMsg" role="status"></p>
-          <div id="stSum"></div>
-          <div class="tbl-wrap"><table id="stTbl"></table></div>
-          <p class="empty" id="stEmpty" hidden>لا توجد مبيعات بكود هذا البائع في هذه الفترة.</p>
-          <div><button type="button" class="btn" id="stCopy">نسخ الكشف كرسالة</button></div>
-          <div id="stPanel"></div>
-        </div>
       </section>
     </div>
   </div>
@@ -898,6 +861,68 @@ header.top .mini { margin-inline-start: auto; }
     </section>
   </div>
 
+  <!-- ======== التسويق بالعمولة ======== -->
+  <div class="view" id="v_mkt" hidden>
+    <section class="card" aria-labelledby="se1">
+      <h2 id="se1">مسوّقون بالعمولة (أكواد الخصم)</h2>
+      <p class="hint">سجّل هنا من يسوّق لك بعمولة: اسمه وكوده ونسبة خصم العميل ونصيبه. المسوّقون للمؤسسة كلها، فتظهر أكوادهم في المبيعات في كل المشاريع. عند البيع اختر «كود مسوّق» فيُسجَّل لك الباقي فقط، ويُحفظ نصيب المسوّق لتراجعه معه. تعديل النسب لا يغيّر المبيعات القديمة.</p>
+      <div><button type="button" class="btn primary" id="seAdd">＋ مسوّق جديد</button></div>
+      <form id="seForm" autocomplete="off" novalidate hidden>
+        <div class="two">
+          <div class="field"><label for="seName">اسم المسوّق</label><input id="seName" type="text" maxlength="60"></div>
+          <div class="field"><label for="seCode">الكود</label><input id="seCode" type="text" maxlength="20" dir="ltr" placeholder="مثال: Ali10"></div>
+        </div>
+        <div class="two">
+          <div class="field"><label for="seDisc">خصم العميل (%)</label><input id="seDisc" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="0"></div>
+          <div class="field"><label for="seShare">نصيب المسوّق (%)</label><input id="seShare" type="number" inputmode="decimal" min="0" max="99" step="any" placeholder="0"></div>
+        </div>
+        <div class="field"><label for="seTel">رقم واتساب المسوّق (اختياري)</label><input id="seTel" type="tel" inputmode="tel" dir="ltr" maxlength="20" placeholder="مثال: 01012345678"></div>
+        <div class="btns">
+          <button type="submit" class="btn primary" id="seSave">حفظ المسوّق</button>
+          <button type="button" class="btn" id="seCancel">إلغاء</button>
+        </div>
+        <p id="seFormMsg" class="msg" role="status"></p>
+      </form>
+      <p id="seMsg" class="msg" role="status"></p>
+      <div class="tbl-wrap"><table id="seTbl"></table></div>
+      <p class="empty" id="seEmpty" hidden>لا يوجد مسوّقون بالعمولة بعد. اضغط «＋ مسوّق جديد».</p>
+    </section>
+    <section class="card" aria-labelledby="mc1">
+      <h2 id="mc1">الرسائل الثلاث للمسوّق</h2>
+      <p class="empty" id="mcEmpty0" hidden>سجّل مسوّقًا بالعمولة أولًا لتظهر رسائله هنا.</p>
+      <div id="mcBody" hidden>
+        <p class="hint">١) رسالة التواصل: ابعتها من هنا أول ما يتواصل معك عميل بكود المسوّق. ٢) رسالة تأكيد الطلب و٣) رسالة إتمام الاستلام: تجدهما تحت كل بيعة بكود مسوّق في صفحة «المبيعات» (يظهر البيع المميّز بعلامة 🏷).</p>
+        <div class="field"><label for="mcSeller">المسوّق</label><select id="mcSeller"></select></div>
+        <div class="two">
+          <div class="field"><label for="mcCust">اسم العميل</label><input id="mcCust" type="text" maxlength="60"></div>
+          <div class="field"><label for="mcPhone">هاتف العميل (اختياري)</label><input id="mcPhone" type="tel" inputmode="tel" dir="ltr" maxlength="20"></div>
+        </div>
+        <div class="field"><label for="mcProd">المنتج المطلوب (اختياري)</label><input id="mcProd" type="text" maxlength="80"></div>
+        <div><button type="button" class="btn primary" id="mcMake">١ ـ رسالة التواصل</button></div>
+        <p id="mcMsg" class="msg" role="status"></p>
+        <div id="mcPanel"></div>
+      </div>
+    </section>
+    <section class="card" aria-labelledby="st1">
+      <h2 id="st1">كشف حساب مسوّق</h2>
+      <p class="empty" id="stEmpty0" hidden>سجّل مسوّقًا بالعمولة أولًا ليظهر كشف حسابه هنا.</p>
+      <div id="stBody" hidden>
+        <div class="field"><label for="stSeller">المسوّق</label><select id="stSeller"></select></div>
+        <div class="field"><label for="stPeriod">الفترة</label><select id="stPeriod"></select></div>
+        <div class="two" id="stRange" hidden>
+          <div class="field"><label for="stFrom">من</label><input id="stFrom" type="date"></div>
+          <div class="field"><label for="stTo">إلى</label><input id="stTo" type="date"></div>
+        </div>
+        <p class="msg" id="stRangeMsg" role="status"></p>
+        <div id="stSum"></div>
+        <div class="tbl-wrap"><table id="stTbl"></table></div>
+        <p class="empty" id="stEmpty" hidden>لا توجد مبيعات بكود هذا المسوّق في هذه الفترة.</p>
+        <div><button type="button" class="btn" id="stCopy">نسخ الكشف كرسالة</button></div>
+        <div id="stPanel"></div>
+      </div>
+    </section>
+  </div>
+
   <!-- ======== الملاحظات ======== -->
   <div class="view" id="v_notes" hidden>
     <section class="card" id="nFormCard" aria-labelledby="nFormTitle" hidden>
@@ -1000,7 +1025,7 @@ document.documentElement.lang = "ar";
   "use strict";
   var HOSTED = !!window.__oliveHosted;
   /* two rows of tabs: pages of the whole organization (shared by every project) and pages of one project */
-  var ORG_VIEWS = [["org", "المؤسسة"], ["bundles", "الباقات"], ["customers", "العملاء"], ["contacts", "جهات الاتصال"]];
+  var ORG_VIEWS = [["org", "المؤسسة"], ["bundles", "الباقات"], ["customers", "العملاء"], ["mkt", "التسويق بالعمولة"], ["contacts", "جهات الاتصال"]];
   if (HOSTED) ORG_VIEWS.push(["files", "الملفات والصور"]);
   ORG_VIEWS.push(["notes", "الملاحظات"]);
   var PROJ_VIEWS = [["treasury", "الخزينة"], ["purchases", "المشتريات"], ["stock", "المخزن"], ["production", "الإنتاج"], ["waste", "الهالك"], ["sales", "المبيعات"], ["profit", "صافي الربح"]];
@@ -1075,13 +1100,15 @@ document.documentElement.lang = "ar";
   /* ---------- data access ---------- */
   /* ---------- projects ----------
      The organization has a general treasury and several projects. Everything a project owns (items, purchases,
-     batches, sales, waste, stock transfers, warehouses, files, sellers and treasury entries) carries the field `act`
+     batches, sales, waste, stock transfers, warehouses, files and treasury entries) carries the field `act`
      (a record with no `act` belongs to the first project "main" = olive oil). Treasury entries with act "shared"
      are the organization's GENERAL treasury. The stored kind is still called "activity" so old data and backups keep working.
      Contacts are NOT project-scoped: one list for the whole organization (an old `act` on a contact is ignored).
+     Sellers (commission marketers) are NOT project-scoped either: one list for the whole organization, usable in every project
+     (an old `act` on a seller is ignored; sellers never block deleting a project).
      K() returns only the CURRENT project's records; KA() returns every project's. */
   var MAINACT = "main", MAINACT_NAME = "زيت الزيتون";
-  var SCOPED = { material: 1, product: 1, purchase: 1, batch: 1, sale: 1, waste: 1, transfer: 1, warehouse: 1, file: 1, seller: 1 };
+  var SCOPED = { material: 1, product: 1, purchase: 1, batch: 1, sale: 1, waste: 1, transfer: 1, warehouse: 1, file: 1 };
   try { var savedAct = localStorage.getItem("qt_act"); if (savedAct) state.act = savedAct; } catch (e) { /* storage blocked */ }
   try { if (localStorage.getItem("qt_multi") === "1") state.view = "org"; } catch (e) { /* storage blocked */ }   /* several projects last time: open on the organization page right away */
   function actOf(d) { return d.act || MAINACT; }
@@ -1343,7 +1370,7 @@ document.documentElement.lang = "ar";
     product: function (d) { return remove(d); },
     contact: function (d) { return remove(d); },
     note: function (d) { return remove(d); },
-    seller: async function (d) { await remove(d); return "تم حذف البائع. مبيعاته القديمة بقيت كما هي."; },
+    seller: async function (d) { await remove(d); return "تم حذف المسوّق. مبيعاته القديمة بقيت كما هي."; },
     purchase: async function (p) {
       var m = p.matId ? matById(p.matId) : null, note = "";
       if (m) {
@@ -1401,7 +1428,7 @@ document.documentElement.lang = "ar";
       await remove(w);
     },
     activity: async function (a) {
-      var inUse = state.docs.filter(function (d) { return d.act === a.id && d.kind !== "contact" && d.kind !== "note"; }).length;
+      var inUse = state.docs.filter(function (d) { return d.act === a.id && d.kind !== "contact" && d.kind !== "note" && d.kind !== "seller"; }).length;
       if (inUse) throw biz("لا يمكن حذف مشروع «" + a.name + "» لأن فيه " + inUse + " سجلًا (خامات أو مشتريات أو مبيعات أو حركات خزينة أو ملفات…). احذف سجلاته أولًا.");
       await remove(a);
       return "تم حذف المشروع.";
@@ -2456,7 +2483,7 @@ document.documentElement.lang = "ar";
     if (type === "none") return none;
     if (type === "seller") {
       var sl = sellerById($("saleSeller").value);
-      if (!sl) return { type: "seller", value: 0, amount: 0, comm: 0, seller: null, err: "اختر كود البائع، أو غيّر نوع الخصم." };
+      if (!sl) return { type: "seller", value: 0, amount: 0, comm: 0, seller: null, err: "اختر كود المسوّق، أو غيّر نوع الخصم." };
       return { type: "seller", value: sl.disc, amount: r2(gross * sl.disc / 100), comm: r2(gross * sl.share / 100), seller: sl, err: "" };
     }
     if (!(raw > 0)) return { type: type, value: 0, amount: 0, err: "أدخل قيمة الخصم، أو اختر «بدون خصم»." };
@@ -2635,23 +2662,25 @@ document.documentElement.lang = "ar";
     giftSync();
     syncSellerUi();
     fillCustNames(); refreshHints();
-    renderDues(); renderSellers(); renderStmt();
+    renderDues();
     var list = K("sale").sort(newest);
     var cbox = $("saleCopyBox"); cbox.textContent = "";
     var csale = state.msgSale ? list.filter(function (x) { return x.id === state.msgSale && x.sellerId; })[0] : null;
     if (csale) {
-      var mk = state.msgKind === "received" ? "received" : "order";
-      cbox.appendChild(h("div", { class: "party", text: (mk === "received" ? "رسالة الاستلام" : "رسالة الطلب") + " ـ «" + csale.product + "» بتاريخ " + longDate(csale.date) }));
-      cbox.appendChild(msgPanel(saleMessage(csale, mk), state.msgNote, function () { state.msgSale = null; renderSales(); }));
+      var mk = MSG_TITLE[state.msgKind] ? state.msgKind : "order", msl = sellerById(csale.sellerId);
+      cbox.appendChild(h("div", { class: "party", text: MSG_TITLE[mk] + " ـ «" + csale.product + "» بتاريخ " + longDate(csale.date) }));
+      cbox.appendChild(msgPanel(saleMessage(csale, mk), state.msgNote, function () { state.msgSale = null; renderSales(); }, msl ? msl.phone : ""));
     }
     var tot = sumBy(list, function (s) { return s.total; }), profit = sumBy(list.filter(function (s) { return s.unitCost > 0; }), function (s) { return s.total - s.unitCost * s.qty - (Number(s.giftCost) || 0); });
     var discTot = sumBy(list, function (s) { return s.discount; }), commTot = sumBy(list, function (s) { return s.commAmt; });
     var dueTot = sumBy(list, saleDue);
-    $("saleSum").textContent = list.length ? "إجمالي المبيعات: " + money(tot) + (discTot > 0 ? " · خصومات: " + money(discTot) : "") + (commTot > 0 ? " · عمولات البائعين: " + money(commTot) + " (لا تدخل حسابك)" : "") + (dueTot > 0 ? " · آجل غير محصّل: " + money(dueTot) : "") + (profit ? " · ربح تقديري: " + money(profit) : "") : "";
+    $("saleSum").textContent = list.length ? "إجمالي المبيعات: " + money(tot) + (discTot > 0 ? " · خصومات: " + money(discTot) : "") + (commTot > 0 ? " · عمولات المسوّقين: " + money(commTot) + " (لا تدخل حسابك)" : "") + (dueTot > 0 ? " · آجل غير محصّل: " + money(dueTot) : "") + (profit ? " · ربح تقديري: " + money(profit) : "") : "";
     $("saleEmpty").hidden = !state.loaded || list.length > 0;
     if (!list.length) { $("saleTbl").textContent = ""; return; }
     tbl($("saleTbl"), [["التاريخ"], ["اسم المنتج"], ["سعر القطعة (ج.م)", "n"], ["عدد القطع", "n"], ["الإجمالي (ج.م)", "n"], [""]], list.map(function (s) {
-      var cell = h("div", null, h("div", { class: "party", text: s.product }));
+      var pd = h("div", { class: "party" }, h("span", { text: s.product }));
+      if (s.sellerId) pd.appendChild(h("span", { class: "tag code", text: "🏷 كود خصم" }));
+      var cell = h("div", null, pd);
       if (s.discount > 0) cell.appendChild(h("div", { class: "meta", text: "خصم " + money(s.discount) + (s.discType === "percent" ? " (" + qf(s.discValue) + "%)" : "") + " من " + money(s.gross) }));
       if (s.unitCost > 0) cell.appendChild(h("div", { class: "meta", text: "ربح تقديري " + money(s.total - s.unitCost * s.qty - (Number(s.giftCost) || 0)) }));
       var gm = giftMeta(s);
@@ -2666,6 +2695,9 @@ document.documentElement.lang = "ar";
       if (s.sellerId) cell.appendChild(commBlock(s));
       return [dateLabel(s.date), cell, fm(s.price), qf(s.qty), h("b", { text: fm(s.total) }), delBtn(s, "saleMsg")];
     }));
+    /* a sale made with a marketer's discount code is tinted, so it stands out in the list */
+    var saleTrs = $("saleTbl").querySelectorAll("tbody tr");
+    list.forEach(function (x, i) { if (x.sellerId && saleTrs[i]) saleTrs[i].classList.add("codesale"); });
   }
 
   /* ---------- commission sellers: discount codes, messages and statements ---------- */
@@ -2696,25 +2728,46 @@ document.documentElement.lang = "ar";
     });
   }
   var COPY_OK = "تم نسخ الرسالة. الصقها في واتساب أو أي برنامج.", COPY_BAD = "تعذّر النسخ تلقائيًا. اضغط على النص مطولًا ثم اختر «نسخ».";
-  function msgPanel(text, note, onClose) {
+  /* WhatsApp link: the marketer's own number when known (Egyptian 01… becomes 201…), otherwise WhatsApp asks whom to send to */
+  function waNum(p) {
+    var d = toEn(p).replace(/[^0-9]/g, "");
+    if (!d) return "";
+    if (d.indexOf("00") === 0) d = d.slice(2);
+    else if (d.charAt(0) === "0") d = "20" + d.slice(1);
+    return d;
+  }
+  function waLink(text, phone) { return "https://wa.me/" + waNum(phone) + "?text=" + encodeURIComponent(text); }
+  function msgPanel(text, note, onClose, phone) {
     var ta = h("textarea", { readonly: "", rows: String(Math.min(14, text.split("\n").length + 1)) }); ta.value = text;
     var nt = h("p", { class: "msg" + (note === COPY_BAD ? " err" : ""), role: "status", text: note || "" });
     var btns = h("div", { class: "btns" },
-      h("button", { type: "button", class: "btn primary", text: "نسخ", onclick: function () { copyText(text).then(function (ok) { nt.className = "msg" + (ok ? "" : " err"); nt.textContent = ok ? COPY_OK : COPY_BAD; if (!ok) { ta.focus(); ta.select(); } }); } }));
+      h("button", { type: "button", class: "btn primary", text: "نسخ", onclick: function () { copyText(text).then(function (ok) { nt.className = "msg" + (ok ? "" : " err"); nt.textContent = ok ? COPY_OK : COPY_BAD; if (!ok) { ta.focus(); ta.select(); } }); } }),
+      h("a", { class: "btn wa", href: waLink(text, phone), target: "_blank", rel: "noopener", text: "واتساب" }));
     if (typeof navigator.share === "function") btns.appendChild(h("button", { type: "button", class: "btn", text: "مشاركة", onclick: function () { try { navigator.share({ text: text }).catch(function () {}); } catch (e) { /* not supported */ } } }));
     btns.appendChild(h("button", { type: "button", class: "mini", text: "إغلاق", onclick: onClose }));
     return h("div", { class: "msgbox" }, ta, btns, nt);
   }
-  /* two messages for the code owner: «ordered» when the customer orders, «received» once he has the product */
+  /* three messages for the marketer: «contact» when a customer reaches us with his code, «order» once the order is confirmed,
+     «received» when the customer has the product */
+  var MSG_TITLE = { contact: "رسالة ١ ـ التواصل", order: "رسالة ٢ ـ تأكيد الطلب", received: "رسالة ٣ ـ إتمام الاستلام" };
+  function contactMessage(code, cust, dateISO, prod, phone) {
+    var L = [(cust ? "الزبون (" + cust + ") " : "الزبون ") + "تواصل معنا بكود (" + code + ")", "بتاريخ " + longDate(dateISO)];
+    if (prod) L.push("المنتج المطلوب: " + prod);
+    if (phone) L.push("هاتف الزبون: " + phone);
+    L.push("سنبلغك عند تأكيد الطلب.");
+    return L.join("\n");
+  }
   function saleMessage(s, kind) {
     var by = s.buyer || s.customer || "", ph = s.buyerPhone || "", prod = s.product + (Number(s.qty) > 1 ? " × " + qf(s.qty) : "");
     var who = by ? "الزبون (" + by + ") " : "الزبون ", L = [];
+    if (kind === "contact") return contactMessage(s.code, by, s.date, prod, ph);
     if (kind === "received") {
       L.push(who + "استلم المنتج (" + prod + ")");
       L.push("تاريخ الطلب: " + longDate(s.date));
       L.push("تاريخ الاستلام: " + longDate(s.receivedAt || todayISO()));
     } else {
       L.push(who + "طلب المنتج (" + prod + ")");
+      L.push("تم تأكيد الطلب");
       L.push("بتاريخ " + longDate(s.date));
     }
     if (ph) L.push("هاتف الزبون: " + ph);
@@ -2755,28 +2808,52 @@ document.documentElement.lang = "ar";
       h("label", { class: "chk" + (wait ? " off" : "") }, cb, h("span", { text: "دُفعت العمولة" })),
       h("label", { class: "chk" }, rc, h("span", { text: "تم الاستلام" }))));
     box.appendChild(h("div", { class: "cell-acts" },
-      h("button", { type: "button", class: "mini", text: "رسالة الطلب", onclick: function () { openMsg("order"); } }),
-      h("button", { type: "button", class: "mini", text: "رسالة الاستلام", onclick: function () { openMsg("received"); } })));
+      h("button", { type: "button", class: "mini", text: "١ ـ رسالة التواصل", onclick: function () { openMsg("contact"); } }),
+      h("button", { type: "button", class: "mini", text: "٢ ـ رسالة تأكيد الطلب", onclick: function () { openMsg("order"); } }),
+      h("button", { type: "button", class: "mini", text: "٣ ـ رسالة إتمام الاستلام", onclick: function () { openMsg("received"); } })));
     return box;
   }
+  /* the organization tab «التسويق بالعمولة» */
+  function renderMkt() { renderSellers(); renderMkContact(); renderStmt(); }
+  function renderMkContact() {
+    var list = SELLERS(), has = list.length > 0;
+    $("mcBody").hidden = !has; $("mcEmpty0").hidden = !state.loaded || has;
+    if (!has) return;
+    fillList($("mcSeller"), [["", "— اختر المسوّق —"]].concat(list.map(function (x) { return [x.id, x.name + " — " + x.code]; })));
+    var panel = $("mcPanel"); panel.textContent = "";
+    if (state.mcOpen) {
+      var who = sellerById(state.mcSel);
+      if (who) panel.appendChild(msgPanel(state.mcText, state.mcNote, function () { state.mcOpen = false; renderMkContact(); }, who.phone));
+    }
+  }
+  $("mcSeller").addEventListener("change", function () { state.mcOpen = false; say("mcMsg", "", false); renderMkContact(); });
+  $("mcMake").addEventListener("click", function () {
+    var sl = sellerById($("mcSeller").value);
+    if (!sl) { say("mcMsg", "اختر المسوّق أولًا.", true); $("mcSeller").focus(); return; }
+    say("mcMsg", "", false);
+    state.mcText = contactMessage(sl.code, $("mcCust").value.trim(), todayISO(), $("mcProd").value.trim(), $("mcPhone").value.trim());
+    state.mcSel = sl.id; state.mcOpen = true; state.mcNote = "";
+    copyText(state.mcText).then(function (ok) { state.mcNote = ok ? COPY_OK : COPY_BAD; renderMkContact(); });
+    renderMkContact();
+  });
   function renderSellers() {
     var list = SELLERS();
     $("seForm").hidden = !state.seForm; $("seAdd").hidden = !!state.seForm;
     $("seEmpty").hidden = !state.loaded || list.length > 0;
     if (!list.length) { $("seTbl").textContent = ""; return; }
-    tbl($("seTbl"), [["البائع"], ["خصم العميل", "n"], ["نصيبه", "n"], [""]], list.map(function (s) {
-      var cell = h("div", null, h("div", { class: "party", text: s.name }), h("div", { class: "meta" }, "الكود: ", h("b", { dir: "ltr", text: s.code })));
+    tbl($("seTbl"), [["المسوّق"], ["خصم العميل", "n"], ["نصيبه", "n"], [""]], list.map(function (s) {
+      var cell = h("div", null, h("div", { class: "party", text: s.name }), h("div", { class: "meta" }, "الكود: ", h("b", { dir: "ltr", text: s.code })), s.phone ? h("div", { class: "meta" }, "واتساب: ", h("span", { dir: "ltr", text: s.phone })) : null);
       var acts = h("div", { class: "cell-acts" }, h("button", { type: "button", class: "mini", text: "تعديل", onclick: function () { editSeller(s); } }), delBtn(s, "seMsg"));
       return [cell, qf(s.disc) + "%", qf(s.share) + "%", acts];
     }));
   }
   function resetSellerForm() {
-    ["seName", "seCode", "seDisc", "seShare"].forEach(function (i) { $(i).value = ""; });
-    state.editSe = null; $("seSave").textContent = "حفظ البائع"; say("seFormMsg", "", false);
+    ["seName", "seCode", "seDisc", "seShare", "seTel"].forEach(function (i) { $(i).value = ""; });
+    state.editSe = null; $("seSave").textContent = "حفظ المسوّق"; say("seFormMsg", "", false);
   }
   function editSeller(s) {
     resetSellerForm(); state.editSe = s.id;
-    $("seName").value = s.name || ""; $("seCode").value = s.code || ""; $("seDisc").value = s.disc; $("seShare").value = s.share;
+    $("seName").value = s.name || ""; $("seCode").value = s.code || ""; $("seDisc").value = s.disc; $("seShare").value = s.share; $("seTel").value = s.phone || "";
     $("seSave").textContent = "حفظ التعديل"; say("seMsg", "", false);
     state.seForm = true; renderSellers();
     $("seForm").scrollIntoView({ block: "center" }); $("seName").focus();
@@ -2786,22 +2863,24 @@ document.documentElement.lang = "ar";
   $("seForm").addEventListener("submit", async function (ev) {
     ev.preventDefault(); if (debounce(ev)) return;
     var name = $("seName").value.trim(), code = $("seCode").value.trim(), disc = parseFloat($("seDisc").value), share = parseFloat($("seShare").value);
-    if (!name) { say("seFormMsg", "اكتب اسم البائع.", true); $("seName").focus(); return; }
-    if (!code) { say("seFormMsg", "اكتب كود البائع.", true); $("seCode").focus(); return; }
+    if (!name) { say("seFormMsg", "اكتب اسم المسوّق.", true); $("seName").focus(); return; }
+    if (!code) { say("seFormMsg", "اكتب كود المسوّق.", true); $("seCode").focus(); return; }
     if (!(disc >= 0)) { say("seFormMsg", "أدخل نسبة خصم العميل (صفر أو أكثر).", true); $("seDisc").focus(); return; }
-    if (!(share >= 0)) { say("seFormMsg", "أدخل نسبة نصيب البائع (صفر أو أكثر).", true); $("seShare").focus(); return; }
+    if (!(share >= 0)) { say("seFormMsg", "أدخل نسبة نصيب المسوّق (صفر أو أكثر).", true); $("seShare").focus(); return; }
     if (disc + share >= 100) { say("seFormMsg", "مجموع الخصم والنصيب لازم يكون أقل من 100%.", true); $("seDisc").focus(); return; }
+    var tel = $("seTel").value.trim();
+    if (tel && waNum(tel).length < 8) { say("seFormMsg", "رقم الواتساب غير صحيح. اكتبه بالأرقام فقط أو اتركه فارغًا.", true); $("seTel").focus(); return; }
     var editing = state.editSe;
-    if (K("seller").some(function (x) { return x.id !== editing && sn(x.code) === sn(code); })) { say("seFormMsg", "هذا الكود مسجّل لبائع آخر. اختر كودًا مختلفًا.", true); $("seCode").focus(); return; }
-    var data = { name: name, code: code, disc: r2(disc), share: r2(share) };
+    if (K("seller").some(function (x) { return x.id !== editing && sn(x.code) === sn(code); })) { say("seFormMsg", "هذا الكود مسجّل لمسوّق آخر. اختر كودًا مختلفًا.", true); $("seCode").focus(); return; }
+    var data = { name: name, code: code, disc: r2(disc), share: r2(share), phone: tel };
     try {
       if (editing) {
         var cur = K("seller").filter(function (x) { return x.id === editing; })[0];
-        if (!cur) throw biz("هذا البائع لم يعد موجودًا.");
+        if (!cur) throw biz("هذا المسوّق لم يعد موجودًا.");
         await patch(cur, data);
       } else await create(Object.assign({ kind: "seller" }, data));
       resetSellerForm(); state.seForm = false;
-      say("seMsg", editing ? "تم حفظ التعديل. المبيعات القديمة بقيت بنسبها." : "تمت إضافة البائع. يظهر الآن خيار «كود بائع» في نموذج البيع.", false);
+      say("seMsg", editing ? "تم حفظ التعديل. المبيعات القديمة بقيت بنسبها." : "تمت إضافة المسوّق. يظهر الآن خيار «كود مسوّق» في نموذج البيع في كل المشاريع.", false);
       renderSellers();
     } catch (err) { say("seFormMsg", errText(err), true); }
   });
@@ -2809,12 +2888,12 @@ document.documentElement.lang = "ar";
   /* seller statement: his sales and commissions over a period */
   function stList() {
     var seen = {}, out = [];
-    SELLERS().forEach(function (s) { seen[s.id] = 1; out.push({ id: s.id, name: s.name, code: s.code }); });
-    K("sale").forEach(function (s) { if (s.sellerId && !seen[s.sellerId]) { seen[s.sellerId] = 1; out.push({ id: s.sellerId, name: s.sellerName || "بائع محذوف", code: s.code || "", gone: true }); } });
+    SELLERS().forEach(function (s) { seen[s.id] = 1; out.push({ id: s.id, name: s.name, code: s.code, phone: s.phone }); });
+    KA("sale").forEach(function (s) { if (s.sellerId && !seen[s.sellerId]) { seen[s.sellerId] = 1; out.push({ id: s.sellerId, name: s.sellerName || "مسوّق محذوف", code: s.code || "", gone: true }); } });
     return out;
   }
   function stRows(id) {
-    return K("sale").filter(function (s) { return s.sellerId === id && inPeriod(s.date); }).sort(function (a, b) { return (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0); });
+    return KA("sale").filter(function (s) { return s.sellerId === id && inPeriod(s.date); }).sort(function (a, b) { return (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0); });
   }
   /* paid: ticked; wait: sold on credit and not fully collected yet; owed: due now and not paid */
   function commState(s) { return s.commPaid ? "paid" : (saleDue(s) > 0 ? "wait" : "owed"); }
@@ -2827,7 +2906,7 @@ document.documentElement.lang = "ar";
   function stmtMessage(who, rows, T) {
     var L = ["كشف حساب عمولات: " + who.name + (who.code ? " (كود " + who.code + ")" : ""), "الفترة: " + periodLabel(), ""];
     rows.forEach(function (s, i) {
-      L.push((i + 1) + ") " + longDate(s.date) + " · " + s.product + (Number(s.qty) > 1 ? " × " + qf(s.qty) : "") + " · السعر " + fm(s.listTotal) + " · خصم " + fm(s.discAmt) + " · عمولة " + fm(s.commAmt) + " · " + COMM_WORD[commState(s)]);
+      L.push((i + 1) + ") " + longDate(s.date) + " · " + s.product + (Number(s.qty) > 1 ? " × " + qf(s.qty) : "") + (multiAct() ? " (" + actName(actOf(s)) + ")" : "") + " · السعر " + fm(s.listTotal) + " · خصم " + fm(s.discAmt) + " · عمولة " + fm(s.commAmt) + " · " + COMM_WORD[commState(s)]);
     });
     L.push("", "إجمالي العمولات: " + money(T.tot), "المدفوع: " + money(T.paid), "المتبقي المستحق: " + money(T.owed));
     if (T.wait > 0) L.push("لم تُستحق بعد (بيع آجل لم يُحصَّل): " + money(T.wait));
@@ -2854,11 +2933,11 @@ document.documentElement.lang = "ar";
     else tbl($("stTbl"), [["البيع"], ["العمولة (ج.م)", "n"], ["الحالة"]], rows.map(function (s) {
       var st = commState(s);
       var cell = h("div", null, h("div", { class: "party", text: s.product + (Number(s.qty) > 1 ? " × " + qf(s.qty) : "") }),
-        h("div", { class: "meta", text: dateLabel(s.date) + " · السعر " + fm(s.listTotal) + " · خصم " + fm(s.discAmt) }));
+        h("div", { class: "meta", text: dateLabel(s.date) + (multiAct() ? " · " + actName(actOf(s)) : "") + " · السعر " + fm(s.listTotal) + " · خصم " + fm(s.discAmt) }));
       return [cell, fm(s.commAmt), st === "wait" ? h("span", { class: "meta", text: COMM_WORD.wait }) : h("span", { class: "pill " + (st === "paid" ? "paid" : "pending"), text: COMM_WORD[st] })];
     }));
     var panel = $("stPanel"); panel.textContent = "";
-    if (state.stOpen && rows.length) panel.appendChild(msgPanel(stmtMessage(who, rows, T), state.stNote, function () { state.stOpen = false; renderStmt(); }));
+    if (state.stOpen && rows.length) panel.appendChild(msgPanel(stmtMessage(who, rows, T), state.stNote, function () { state.stOpen = false; renderStmt(); }, who.phone));
   }
   $("stSeller").addEventListener("change", function () { state.stSeller = $("stSeller").value; state.stOpen = false; renderStmt(); });
   $("stPeriod").addEventListener("change", function () {
@@ -2916,7 +2995,7 @@ document.documentElement.lang = "ar";
     tbl($("dueTbl"), [["العميل / البيع"], ["المتبقي (ج.م)", "n"]], open.concat(done).map(function (u) {
       var s = u.s, due = u.due;
       var cell = h("div", null,
-        h("div", { class: "party" }, h("span", { text: s.customer || "بدون اسم" }), due <= 0 ? h("span", { class: "tag", text: "سُدّد" }) : null, s.sellerId ? h("span", { class: "tag", text: "كود " + s.code }) : null, s.bundleId ? h("span", { class: "tag", text: s.multi ? "أكثر من منتج" : "باقة" }) : null),
+        h("div", { class: "party" }, h("span", { text: s.customer || "بدون اسم" }), due <= 0 ? h("span", { class: "tag", text: "سُدّد" }) : null, s.sellerId ? h("span", { class: "tag code", text: "🏷 كود " + s.code }) : null, s.bundleId ? h("span", { class: "tag", text: s.multi ? "أكثر من منتج" : "باقة" }) : null),
         h("div", { class: "meta", text: (u.lines.length > 1 ? u.text : s.product + " × " + qf(s.qty)) + " · " + dateLabel(s.date) }),
         h("div", { class: "meta", text: (s.sellerId ? "نصيبك " : "الإجمالي ") + money(u.total) + " · مدفوع " + money(u.paid) }));
       var ids = {}; u.lines.forEach(function (x) { ids[x.id] = 1; });
@@ -4219,7 +4298,7 @@ document.documentElement.lang = "ar";
   function fillPeriod(selEl, rangeEl, fromEl, toEl, msgId) {
     var months = {};
     K("sale").concat(K("waste"), E()).forEach(function (x) { if (x.date) months[String(x.date).slice(0, 7)] = 1; });
-    if (selEl.id === "orgPeriod") KA("sale").concat(KA("waste"), EA()).forEach(function (x) { if (x.date) months[String(x.date).slice(0, 7)] = 1; });
+    if (selEl.id === "orgPeriod" || selEl.id === "stPeriod") KA("sale").concat(KA("waste"), EA()).forEach(function (x) { if (x.date) months[String(x.date).slice(0, 7)] = 1; });
     months[todayISO().slice(0, 7)] = 1;
     selEl.textContent = "";
     selEl.appendChild(h("option", { value: "all", text: "كل الفترة" }));
@@ -5043,6 +5122,7 @@ document.documentElement.lang = "ar";
     else if (state.view === "profit") renderProfit();
     else if (state.view === "bundles") renderBundles();
     else if (state.view === "customers") renderCustomers();
+    else if (state.view === "mkt") renderMkt();
     else if (state.view === "contacts") renderContacts();
     else if (state.view === "files") renderFiles();
     else if (state.view === "notes") renderNotes();
