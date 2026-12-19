@@ -135,6 +135,29 @@ input[readonly] { background: var(--accent-soft); font-weight: 600; }
 .bline { border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: grid; gap: 10px; background: var(--bg); }
 #bLines { display: flex; flex-direction: column; gap: 12px; }
 #saleGiftBox, #bGiftBox { display: flex; flex-direction: column; gap: 12px; }
+.addons { display: grid; gap: 6px; }
+.ahead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ahead h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--muted); }
+.abox { border-bottom: 1px solid var(--line); padding-block: 4px 8px; display: grid; gap: 8px; }
+.arow { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.arow > label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+.arow input[type="checkbox"] { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+.arow .atx { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.arow .an { font-size: 15px; }
+.arow .ad { font-size: 12.5px; color: var(--muted); opacity: .85; }
+.arow.off .an { color: var(--muted); }
+.arow input.aq { width: 76px; flex: none; min-height: 40px; }
+.arow.edit { border-bottom: 1px solid var(--line); padding-block: 6px; flex-wrap: wrap; }
+.arow.edit .atx { flex-basis: 100%; }
+.arow.edit select { flex: 1; min-width: 0; }
+.pick { display: grid; }
+.pickbtn { width: 100%; min-height: 44px; text-align: start; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--fg); cursor: pointer; }
+.pickpanel { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); margin-top: 6px; padding: 8px; display: grid; gap: 8px; }
+.pickpanel[hidden] { display: none; }
+.picklist { max-height: 240px; overflow: auto; display: grid; }
+.pickitem { text-align: start; padding: 11px 8px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; font-size: 15px; }
+.pickitem:last-child { border-bottom: 0; }
+.pickitem.sel { background: var(--accent-soft); }
 .bline.gift { border-style: dashed; }
 #nBody { font-family: inherit; font-size: 16px; line-height: 1.9; min-height: 240px; direction: rtl; }
 .nbody { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; margin: 0; }
@@ -1149,6 +1172,7 @@ document.documentElement.lang = "ar";
      The rest (total minus extra warehouses) is the implicit "main" warehouse. */
   var MAIN = "main";
   var GIFT = { sale: { list: [], sig: "" }, bund: { list: [], sig: "", act: "" } };   /* gift lines being typed in the sale form / the bundle form */
+  var ADD = { edit: false, msg: "", bad: false, sel: "", qty: "1", wh: "" };   /* the add-ons editor (organization-wide list of tick-box extras) */
   function WHS() { return [{ id: MAIN, name: "المخزن الرئيسي" }].concat(K("warehouse").sort(byName)); }
   function whById(id) { return id === MAIN ? WHS()[0] : (K("warehouse").filter(function (w) { return w.id === id; })[0] || null); }
   function whName(id) { var w = whById(id); return w ? w.name : "المخزن الرئيسي"; }
@@ -3118,7 +3142,7 @@ document.documentElement.lang = "ar";
     return out;
   }
   function giftSig() {
-    return giftOptions().map(function (o) { return o.join("|"); }).join("\n") + "#" + KA("warehouse").map(function (w) { return w.id + w.name + actOf(w); }).join(",");
+    return addonSig() + giftOptions().map(function (o) { return o.join("|"); }).join("\n") + "#" + KA("warehouse").map(function (w) { return w.id + w.name + actOf(w); }).join(",");
   }
   function giftItem(sel) {
     if (!sel) return null;
@@ -3151,36 +3175,152 @@ document.documentElement.lang = "ar";
     if (G.sum) { G.sum.textContent = ""; if (total > 0) G.sum.appendChild(costLine("تكلفة الهدايا (تُخصم من ربح هذا البيع)", fm(r2(total)), "total")); }
     if (key === "sale") syncSaleProfit(); else syncBundleProfit();
   }
+  /* ---------- add-ons: optional extras (card, bag, samples) shown as a tick-box list; one list for the whole organization ---------- */
+  function addonList() { return KA("addon").slice().sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); }); }
+  function addonLine(A) { return { sel: A.sel, qty: String(A.qty > 0 ? A.qty : 1), wh: A.wh || "", addon: A.id }; }
+  function addonSig() { return KA("addon").map(function (a) { return a.id + ":" + a.sel + ":" + a.qty + ":" + (a.wh || ""); }).join(",") + (ADD.edit ? "E" : "") + "@"; }
+  /* a light, searchable chooser used instead of the long system dialog */
+  function pickBox(opts, value, onPick, ph) {
+    var wrap = h("div", { class: "pick" }), cur = null;
+    opts.forEach(function (o) { if (value && o[0] === value) cur = o; });
+    var btn = h("button", { type: "button", class: "pickbtn", text: cur ? cur[1] : (ph || "— اختر الهدية —"), "aria-haspopup": "listbox", "aria-expanded": "false" });
+    var panel = h("div", { class: "pickpanel", hidden: "" }), q = h("input", { type: "search", placeholder: "اكتب جزءًا من الاسم للبحث", "aria-label": "بحث" }), list = h("div", { class: "picklist", role: "listbox" });
+    function fill() {
+      list.textContent = "";
+      var k = ckey(q.value), n = 0;
+      opts.forEach(function (o) {
+        if (!o[0]) return;
+        if (k && ckey(o[1]).indexOf(k) < 0) return;
+        n++;
+        list.appendChild(h("button", { type: "button", class: "pickitem" + (o[0] === value ? " sel" : ""), role: "option", text: o[1], onclick: function () { panel.hidden = true; onPick(o[0]); } }));
+      });
+      if (!n) list.appendChild(h("p", { class: "hint", text: "لا يوجد صنف بهذا الاسم." }));
+    }
+    btn.addEventListener("click", function () { var open = panel.hidden; panel.hidden = !open; btn.setAttribute("aria-expanded", String(open)); if (open) fill(); });
+    q.addEventListener("input", fill);
+    panel.appendChild(q); panel.appendChild(list); wrap.appendChild(btn); wrap.appendChild(panel); wrap.pickBtn = btn;
+    return wrap;
+  }
+  function whSelect(info, value, onChange) {
+    var w = h("select"); w.appendChild(h("option", { value: "", text: "— اختر المخزن —" }));
+    info.whs.forEach(function (x) { w.appendChild(h("option", { value: x.id, text: x.name })); });
+    w.value = value || ""; w.addEventListener("change", function () { onChange(w.value); });
+    return w;
+  }
+  function drawAddons(G, box, adds) {
+    var sec = h("div", { class: "addons" });
+    sec.appendChild(h("div", { class: "ahead" }, h("h3", { text: "إضافات" }),
+      h("button", { type: "button", class: "mini", text: ADD.edit ? "تم" : "تعديل الإضافات", onclick: function () { ADD.edit = !ADD.edit; ADD.msg = ""; ADD.bad = false; drawGift("sale"); } })));
+    if (ADD.edit) { drawAddonEditor(sec, adds); box.appendChild(sec); return; }
+    var shown = adds.filter(function (a) { return giftItem(a.sel); });
+    if (!shown.length) sec.appendChild(h("p", { class: "hint", text: "لا توجد إضافات بعد. اضغط «تعديل الإضافات» لتضيف كرتًا أو شنطة أو عينة." }));
+    shown.forEach(function (A) {
+      var L = G.list.filter(function (x) { return x.addon === A.id; })[0] || null;
+      var I = giftInfo(L || addonLine(A)), cb = h("input", { type: "checkbox", "aria-label": I.it.name });
+      cb.checked = !!L;
+      var detail = (multiAct() ? actName(I.act) + " · " : "") + "تكلفة " + fm(I.uc) + " ج" + (I.multi && I.wh ? " · من «" + I.whLabel + "»" : "");
+      var row = h("div", { class: "arow" + (L ? "" : " off") },
+        h("label", null, cb, h("span", { class: "atx" }, h("span", { class: "an", text: I.it.name }), h("span", { class: "ad", text: detail }))));
+      cb.addEventListener("change", function () {
+        if (cb.checked) G.list.push(addonLine(A)); else G.list = G.list.filter(function (x) { return x.addon !== A.id; });
+        drawGift("sale");
+      });
+      var wrap = h("div", { class: "abox" }, row);
+      if (L) {
+        var qty = numInput(L.qty, I.isM ? "any" : "1"), wsel = null;
+        qty.min = "0";
+        if (I.multi) wsel = whSelect(I, L.wh, function (v) { L.wh = v; giftHints("sale"); });
+        qty.addEventListener("input", function () { L.qty = qty.value; giftHints("sale"); });
+        L.selEl = cb; L.qtyEl = qty; L.whEl = wsel; L.hint = h("p", { class: "hint" });
+        wrap.appendChild(h("div", { class: wsel ? "two" : "" }, field(I.isM ? "الكمية" + (I.unit ? " (" + I.unit + ")" : "") : "عدد القطع", qty), wsel ? field("المخزن", wsel) : null));
+        wrap.appendChild(L.hint);
+      }
+      sec.appendChild(wrap);
+    });
+    box.appendChild(sec);
+  }
+  function drawAddonEditor(sec, adds) {
+    var opts = giftOptions();
+    if (!adds.length) sec.appendChild(h("p", { class: "hint", text: "القائمة فاضية. أضف من الأسفل أي خامة أو منتج من أي مشروع." }));
+    adds.forEach(function (A) {
+      var it = giftItem(A.sel), I = it ? giftInfo({ sel: A.sel, qty: String(A.qty), wh: A.wh || "" }) : null;
+      var line = h("div", { class: "arow edit" }, h("span", { class: "atx" },
+        h("span", { class: "an", text: it ? it.name : "صنف محذوف من المخزن" }),
+        h("span", { class: "ad", text: it ? ((multiAct() ? actName(I.act) + " · " : "") + (I.isM ? (I.unit || "") : "قطعة")) : "احذفه من القائمة" })));
+      if (it) {
+        var qty = numInput(A.qty, I.isM ? "any" : "1"); qty.min = "0"; qty.className = "aq"; qty.setAttribute("aria-label", "الكمية الافتراضية");
+        qty.addEventListener("change", async function () {
+          var v = parseFloat(qty.value);
+          if (!(v > 0) || (!I.isM && Math.floor(v) !== v)) { ADD.msg = "الكمية غير صحيحة."; ADD.bad = true; drawGift("sale"); return; }
+          try { await patch(A, { qty: v }); ADD.msg = ""; ADD.bad = false; } catch (e) { ADD.msg = errText(e); ADD.bad = true; }
+          drawGift("sale");
+        });
+        line.appendChild(qty);
+        if (I.multi) {
+          var ws = whSelect(I, I.wh, async function (v) {
+            try { await patch(A, { wh: v }); ADD.msg = ""; ADD.bad = false; } catch (e) { ADD.msg = errText(e); ADD.bad = true; }
+            drawGift("sale");
+          });
+          ws.setAttribute("aria-label", "المخزن الافتراضي"); line.appendChild(ws);
+        }
+      }
+      line.appendChild(h("button", { type: "button", class: "mini danger", text: "إزالة", onclick: async function () {
+        try { await remove(A); ADD.msg = ""; ADD.bad = false; } catch (e) { ADD.msg = errText(e); ADD.bad = true; }
+        drawGift("sale");
+      } }));
+      sec.appendChild(line);
+    });
+    var nI = giftInfo({ sel: ADD.sel, qty: ADD.qty, wh: ADD.wh });
+    var picker = pickBox(opts, ADD.sel, function (v) { ADD.sel = v; ADD.wh = ""; drawGift("sale"); }, "— اختر خامة أو منتج —");
+    var nq = numInput(ADD.qty, nI.isM ? "any" : "1"); nq.min = "0";
+    nq.addEventListener("input", function () { ADD.qty = nq.value; });
+    var nw = nI.it && nI.multi ? whSelect(nI, ADD.wh, function (v) { ADD.wh = v; }) : null;
+    sec.appendChild(h("div", { class: "bline" },
+      h("div", { class: "field" }, h("span", { class: "lab", text: "إضافة صنف للقائمة" }), picker),
+      h("div", { class: nw ? "two" : "" }, field(nI.isM ? "الكمية الافتراضية" + (nI.unit ? " (" + nI.unit + ")" : "") : "عدد القطع الافتراضي", nq), nw ? field("المخزن الافتراضي", nw) : null),
+      h("div", null, h("button", { type: "button", class: "btn primary", text: "أضف للقائمة", onclick: addonAdd }))));
+    sec.appendChild(h("p", { class: "msg" + (ADD.bad ? " err" : ""), role: "status", text: ADD.msg }));
+  }
+  async function addonAdd() {
+    var I = giftInfo({ sel: ADD.sel, qty: ADD.qty, wh: ADD.wh });
+    function bad(m) { ADD.msg = m; ADD.bad = true; drawGift("sale"); }
+    if (!I.it) return bad("اختر الصنف أولًا.");
+    if (KA("addon").some(function (a) { return a.sel === ADD.sel; })) return bad("هذا الصنف موجود في الإضافات بالفعل.");
+    if (!(I.q > 0) || (!I.isM && Math.floor(I.q) !== I.q)) return bad(I.isM ? "اكتب كمية أكبر من صفر." : "اكتب عدد قطع صحيحًا (1 أو أكثر).");
+    if (I.multi && !I.wh) return bad("اختر المخزن الافتراضي لهذه الإضافة.");
+    try { await create({ kind: "addon", sel: ADD.sel, qty: I.q, wh: I.multi ? I.wh : "" }); ADD.sel = ""; ADD.qty = "1"; ADD.wh = ""; ADD.msg = "تمت الإضافة إلى القائمة."; ADD.bad = false; }
+    catch (e) { ADD.msg = errText(e); ADD.bad = true; }
+    drawGift("sale");
+  }
   function drawGift(key) {
     var G = GIFT[key], els = giftEls(key), on = els.sel.value === "yes", box = els.box;
     box.textContent = ""; box.hidden = !on; G.sum = null;
     if (!on) return;
-    if (!G.list.length) G.list.push(newGL());
+    var adds = key === "sale" ? addonList() : [];
+    /* add-on lines whose add-on (or item) no longer exists are dropped */
+    G.list = G.list.filter(function (L) { return !L.addon || adds.some(function (a) { return a.id === L.addon && giftItem(a.sel); }); });
+    if (key === "sale") drawAddons(G, box, adds);
+    /* the empty starter line is only for when there are no add-ons; it disappears once add-ons exist or are being edited */
+    if (adds.length || ADD.edit) G.list = G.list.filter(function (L) { return !(L.auto && !L.sel); });
+    var plain = G.list.filter(function (L) { return !L.addon; });
+    if (!plain.length && !adds.length && !ADD.edit) { var nl = newGL(); nl.auto = true; G.list.push(nl); plain.push(nl); }
     var opts = giftOptions();
     G.sig = giftSig();
-    G.list.forEach(function (L, i) {
+    plain.forEach(function (L, i) {
       if (!opts.some(function (o) { return o[0] === L.sel; })) L.sel = "";
-      var info = giftInfo(L), sel = h("select"), qty = numInput(L.qty, info.isM ? "any" : "1"), wsel = null;
+      var info = giftInfo(L), qty = numInput(L.qty, info.isM ? "any" : "1"), wsel = null;
       qty.min = "0";
-      sel.appendChild(h("option", { value: "", text: "— اختر الهدية —" }));
-      opts.forEach(function (o) { sel.appendChild(h("option", { value: o[0], text: o[1] })); });
-      sel.value = L.sel;
-      if (info.it && info.multi) {
-        wsel = h("select"); wsel.appendChild(h("option", { value: "", text: "— اختر المخزن —" }));
-        info.whs.forEach(function (w) { wsel.appendChild(h("option", { value: w.id, text: w.name })); });
-        wsel.value = L.wh;
-        wsel.addEventListener("change", function () { L.wh = wsel.value; giftHints(key); });
-      }
-      sel.addEventListener("change", function () { L.sel = sel.value; L.wh = ""; drawGift(key); });
+      var picker = pickBox(opts, L.sel, function (v) { L.sel = v; L.wh = ""; drawGift(key); });
+      if (info.it && info.multi) wsel = whSelect(info, L.wh, function (v) { L.wh = v; giftHints(key); });
       qty.addEventListener("input", function () { L.qty = qty.value; giftHints(key); });
-      L.selEl = sel; L.qtyEl = qty; L.whEl = wsel; L.hint = h("p", { class: "hint" });
+      L.selEl = picker.pickBtn; L.qtyEl = qty; L.whEl = wsel; L.hint = h("p", { class: "hint" });
       box.appendChild(h("div", { class: "bline gift" },
-        field("الهدية" + (G.list.length > 1 ? " رقم " + (i + 1) : ""), sel),
+        h("div", { class: "field" }, h("span", { class: "lab", text: "الهدية" + (plain.length > 1 ? " رقم " + (i + 1) : "") }), picker),
         h("div", { class: wsel ? "two" : "" }, field(info.isM ? "الكمية" + (info.unit ? " (" + info.unit + ")" : "") : "عدد القطع", qty), wsel ? field("المخزن", wsel) : null),
         L.hint,
-        G.list.length > 1 ? h("div", null, h("button", { type: "button", class: "mini danger", text: "إزالة هذه الهدية", onclick: function () { G.list.splice(i, 1); drawGift(key); } })) : null));
+        (plain.length > 1 || adds.length) ? h("div", null, h("button", { type: "button", class: "mini danger", text: "إزالة هذه الهدية", onclick: function () { G.list.splice(G.list.indexOf(L), 1); drawGift(key); } })) : null));
     });
-    box.appendChild(h("div", null, h("button", { type: "button", class: "btn", text: "＋ إضافة هدية أخرى", onclick: function () { G.list.push(newGL()); drawGift(key); } })));
+    if (!ADD.edit) box.appendChild(h("div", null, h("button", { type: "button", class: "btn", text: adds.length ? "＋ هدية أخرى (غير الإضافات)" : "＋ إضافة هدية أخرى", onclick: function () { G.list.push(newGL()); drawGift(key); } })));
     G.sum = h("div", { class: "cost" }); box.appendChild(G.sum);
     giftHints(key);
   }
